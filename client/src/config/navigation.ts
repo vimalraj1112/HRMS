@@ -78,6 +78,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Team attendance', to: '/attendance/team', roles: PEOPLE_LEADS },
           { label: 'All attendance', to: '/attendance', roles: HR },
           { label: 'Timesheets', to: '/timesheets', roles: [...PEOPLE_LEADS, 'FINANCE'] },
+          { label: 'Corrections', to: '/attendance/requests', roles: PEOPLE_LEADS },
           { label: 'Shifts', to: '/shifts', roles: PEOPLE_LEADS },
         ],
       },

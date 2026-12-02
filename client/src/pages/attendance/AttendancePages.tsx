@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { ClipboardEdit, Pencil, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { ClockCard } from '@/components/attendance/ClockCard';
+import {
+  CORRECTION_WINDOW_DAYS,
+  CorrectionDialog,
+  MyCorrectionsCard,
+  RequestCorrectionButton,
+} from '@/components/attendance/CorrectionRequests';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -113,6 +120,17 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
   const [status, setStatus] = useState<AttendanceStatus | ''>('');
   const [marking, setMarking] = useState(false);
   const [correcting, setCorrecting] = useState<AttendanceRecord | null>(null);
+  // Self-service corrections: "?correct=YYYY-MM-DD" (from the missed clock-out reminder) opens the form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [requesting, setRequesting] = useState<{ date?: string; checkIn?: string | null; checkOut?: string | null } | null>(() =>
+    scope === 'my' && searchParams.get('correct') ? { date: searchParams.get('correct') ?? undefined } : null,
+  );
+  // Days older than the correction window cannot be fixed by the employee (worked out once per visit).
+  const [correctionCutoff] = useState(() => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - CORRECTION_WINDOW_DAYS);
+    return cutoff.toLocaleDateString('en-CA');
+  });
 
   const canRecordForOthers = scope !== 'my';
 
@@ -233,7 +251,34 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
       header: 'Source',
       render: (row) => <Badge tone={row.source === 'SYSTEM' && row.checkIn ? 'info' : 'neutral'}>{row.source === 'SYSTEM' && row.checkIn ? 'Clock-in' : (SOURCE_LABELS[row.source] ?? row.source)}</Badge>,
     },
-    ...(canCorrect
+    ...(scope === 'my'
+      ? [
+          {
+            key: 'actions',
+            header: '',
+            headerClassName: 'text-right',
+            className: 'text-right',
+            render: (row: AttendanceRecord) =>
+              row.date.slice(0, 10) >= correctionCutoff ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<ClipboardEdit className="h-4 w-4" />}
+                  aria-label={`Request a correction for ${formatDate(row.date)}`}
+                  onClick={() =>
+                    setRequesting({
+                      date: row.date.slice(0, 10),
+                      checkIn: clock(row.checkIn) === '—' ? null : clock(row.checkIn),
+                      checkOut: clock(row.checkOut) === '—' ? null : clock(row.checkOut),
+                    })
+                  }
+                >
+                  Fix
+                </Button>
+              ) : null,
+          } satisfies Column<AttendanceRecord>,
+        ]
+      : canCorrect
       ? [
           {
             key: 'actions',
@@ -261,7 +306,9 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
         title={COPY[scope].title}
         description={COPY[scope].description}
         actions={
-          scope !== 'my' && canCorrect ? (
+          scope === 'my' ? (
+            <RequestCorrectionButton onClick={() => setRequesting({})} />
+          ) : canCorrect ? (
             <Button
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => {
@@ -276,6 +323,16 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
       />
 
       {scope === 'my' ? <ClockCard className="mb-5" /> : null}
+      {scope === 'my' ? <MyCorrectionsCard /> : null}
+      {requesting ? (
+        <CorrectionDialog
+          initial={requesting}
+          onClose={() => {
+            setRequesting(null);
+            if (searchParams.has('correct')) setSearchParams({}, { replace: true });
+          }}
+        />
+      ) : null}
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">

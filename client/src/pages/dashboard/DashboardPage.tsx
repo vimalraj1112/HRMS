@@ -119,6 +119,14 @@ function attentionFor(data: DashboardPayload, role: Role | undefined): Attention
       cta: 'Review it',
     };
   }
+  if ((data.attendanceCorrections?.pending ?? 0) > 0 && hasRole(role, PEOPLE_ROLES)) {
+    const count = data.attendanceCorrections?.pending ?? 0;
+    return {
+      message: `${plural(count, 'attendance correction')} ${count === 1 ? 'is' : 'are'} waiting for your approval.`,
+      to: '/attendance/requests',
+      cta: 'Review it',
+    };
+  }
   if (data.documents.pendingVerification > 0 && hasRole(role, HR_REPORT_ROLES)) {
     return {
       message: `${plural(data.documents.pendingVerification, 'document')} ${data.documents.pendingVerification === 1 ? 'is' : 'are'} waiting for verification.`,

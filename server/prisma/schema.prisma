@@ -464,28 +464,30 @@ model Employee {
   directReports     Employee[]   @relation("EmployeeManager")
   headedDepartments Department[] @relation("DepartmentHead")
 
-  attendance       Attendance[]
-  leaveRequests    LeaveRequest[]      @relation("LeaveEmployee")
-  leaveApprovals   LeaveRequest[]      @relation("LeaveManager")
-  leaveBalances    LeaveBalance[]
-  documents        EmployeeDocument[]
-  salaryStructures SalaryStructure[]
-  shiftAssignments ShiftAssignment[]
-  compOffCredits   CompOffCredit[]
-  leaveEncashments LeaveEncashment[]
-  payslips         Payslip[]
-  goals            Goal[]              @relation("GoalEmployee")
-  reviewsReceived  PerformanceReview[] @relation("ReviewEmployee")
-  reviewsGiven     PerformanceReview[] @relation("ReviewReviewer")
-  interviews       Interview[]         @relation("InterviewInterviewer")
-  offers           Offer[]             @relation("OfferEmployee")
-  jobOpeningsOwned JobOpening[]        @relation("JobHiringManager")
-  candidatesHired  Candidate[]         @relation("CandidateHiredEmployee")
-  announcements    Announcement[]      @relation("AnnouncementEmployee")
-  notifications    Notification[]
-  markedAttendance Attendance[]        @relation("AttendanceMarkedBy")
-  assetsAssigned   Asset[]             @relation("AssetAssignedTo")
-  assetAssignments AssetAssignment[]   @relation("AssetAssignmentEmployee")
+  attendance          Attendance[]
+  leaveRequests       LeaveRequest[]      @relation("LeaveEmployee")
+  leaveApprovals      LeaveRequest[]      @relation("LeaveManager")
+  leaveBalances       LeaveBalance[]
+  documents           EmployeeDocument[]
+  salaryStructures    SalaryStructure[]
+  shiftAssignments    ShiftAssignment[]
+  compOffCredits      CompOffCredit[]
+  attendanceRequests  AttendanceRequest[] @relation("AttendanceRequestEmployee")
+  attendanceApprovals AttendanceRequest[] @relation("AttendanceRequestApprover")
+  leaveEncashments    LeaveEncashment[]
+  payslips            Payslip[]
+  goals               Goal[]              @relation("GoalEmployee")
+  reviewsReceived     PerformanceReview[] @relation("ReviewEmployee")
+  reviewsGiven        PerformanceReview[] @relation("ReviewReviewer")
+  interviews          Interview[]         @relation("InterviewInterviewer")
+  offers              Offer[]             @relation("OfferEmployee")
+  jobOpeningsOwned    JobOpening[]        @relation("JobHiringManager")
+  candidatesHired     Candidate[]         @relation("CandidateHiredEmployee")
+  announcements       Announcement[]      @relation("AnnouncementEmployee")
+  notifications       Notification[]
+  markedAttendance    Attendance[]        @relation("AttendanceMarkedBy")
+  assetsAssigned      Asset[]             @relation("AssetAssignedTo")
+  assetAssignments    AssetAssignment[]   @relation("AssetAssignmentEmployee")
 
   @@index([departmentId])
   @@index([designationId])
@@ -521,10 +523,11 @@ model Attendance {
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  employee Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  shift    Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
-  compOff  CompOffCredit?
-  markedBy Employee?      @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
+  employee           Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shift              Shift?              @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  compOff            CompOffCredit?
+  correctionRequests AttendanceRequest[]
+  markedBy           Employee?           @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
 
   @@unique([employeeId, date])
   @@index([date, status])
@@ -1307,4 +1310,35 @@ model LeaveEncashment {
   @@unique([employeeId, leaveTypeId, year])
   @@index([payslipId])
   @@map("leave_encashments")
+}
+
+/**
+ * An employee asking to fix a day's attendance (a missed clock-in or clock-out,
+ * wrong times). The manager, or HR, approves it and the day is updated.
+ */
+model AttendanceRequest {
+  id           String             @id @default(uuid()) @db.Uuid
+  employeeId   String             @map("employee_id") @db.Uuid
+  date         DateTime           @db.Date
+  /// Requested wall-clock times "HH:MM"; null keeps what is already recorded.
+  checkIn      String?            @map("check_in") @db.VarChar(5)
+  checkOut     String?            @map("check_out") @db.VarChar(5)
+  reason       String             @db.VarChar(500)
+  status       LeaveRequestStatus @default(PENDING)
+  approverId   String?            @map("approver_id") @db.Uuid
+  decidedById  String?            @map("decided_by_id") @db.Uuid
+  decidedAt    DateTime?          @map("decided_at")
+  remark       String?            @db.VarChar(500)
+  attendanceId String?            @map("attendance_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+
+  employee   Employee    @relation("AttendanceRequestEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  approver   Employee?   @relation("AttendanceRequestApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  attendance Attendance? @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, date])
+  @@index([approverId, status])
+  @@index([status])
+  @@map("attendance_requests")
 }

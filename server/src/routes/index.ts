@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { announcementsRouter } from '../modules/announcements/announcements.routes';
 import { assetsRouter } from '../modules/assets/assets.routes';
+import { attendanceRequestsRouter } from '../modules/attendance/attendance-requests.routes';
 import { attendanceRouter } from '../modules/attendance/attendance.routes';
 import { auditRouter } from '../modules/audit/audit.routes';
 import { authRouter } from '../modules/auth/auth.routes';
@@ -34,6 +35,7 @@ v1Router.use('/users', usersRouter);
 v1Router.use('/employees', employeesRouter);
 v1Router.use('/departments', departmentsRouter);
 v1Router.use('/designations', designationsRouter);
+v1Router.use('/attendance-requests', attendanceRequestsRouter);
 v1Router.use('/attendance', attendanceRouter);
 v1Router.use('/shifts', shiftsRouter);
 v1Router.use('/timesheets', timesheetRouter);

@@ -25,7 +25,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Module | What it does | Usefulness | Market comparison |
 |---|---|---|---|
 | Employees, departments, designations | Directory, profiles, reporting manager, status, bulk import | Essential | **On par** for basics. Missing: custom fields, org chart |
-| Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, regularisation requests, rotating rosters and biometric device sync |
+| Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, rotating rosters and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays, monthly accrual, pro-rating, probation, comp-off, carry-forward and encashment | Essential | **On par.** Missing: sandwich rule and comp-off expiry |
 | Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), leave encashment, printable and PDF payslips, bank / register / ECR / ESI exports, annual TDS statement | Essential | **On par** for monthly payroll. Still missing: Form 16 PDFs, reimbursements, arrears and full-and-final settlement |
@@ -49,7 +49,7 @@ The roadmap is ordered by business value per unit of effort.
    - Automatic Late (after the office start time plus a grace period) and Half day (short days).
    - Work-from location, the IP address is stored, and a reminder appears for a missed clock-out.
    - Configured with `ATTENDANCE_TIMEZONE`, `OFFICE_START_TIME`, `LATE_GRACE_MINUTES` and `HALF_DAY_MINUTES`.
-   - *Still to do:* IP allow-list or geofence, and a "regularise" request so employees can fix a missed punch themselves.
+   - *Also done:* attendance correction requests. An employee asks to fix a missed or wrong clock-in or clock-out (last 30 days), their manager or HR approves, and the day is recalculated. *Still to do:* an IP allow-list or geofence.
 2. **Statutory payroll engine.** ✅ *Done.*
    - PF: 12% of earned basic capped at the ₹15,000 ceiling, with an employer EPF/EPS split and a per-employee opt-out.
    - ESI: 0.75% / 3.25% up to ₹21,000 gross.

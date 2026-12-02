@@ -276,7 +276,10 @@ export function ClockCard({ className }: { className?: string }) {
       {data.missedClockOut ? (
         <div className="flex items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-2.5 text-[13px] text-amber-900 sm:px-6">
           <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-          You did not clock out on {formatDate(data.missedClockOut)}. Ask HR to add your check-out time.
+          You did not clock out on {formatDate(data.missedClockOut)}.
+          <Link to={`/attendance/my?correct=${data.missedClockOut}`} className="font-medium underline hover:no-underline">
+            Request a correction
+          </Link>
         </div>
       ) : null}
 

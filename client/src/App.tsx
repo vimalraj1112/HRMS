@@ -43,6 +43,7 @@ import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { TimesheetsPage } from '@/pages/timesheets/TimesheetsPage';
 import { ShiftsPage } from '@/pages/shifts/ShiftsPage';
 import { ImportPage } from '@/pages/imports/ImportPage';
+import { CorrectionsPage } from '@/pages/attendance/CorrectionsPage';
 import { UsersPage } from '@/pages/users/UsersPage';
 import type { Role } from '@/types/api';
 
@@ -203,6 +204,17 @@ export default function App() {
           <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER', 'FINANCE']}>
             <Shell>
               <TimesheetsPage mode="all" />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/attendance/requests"
+        element={
+          <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER']}>
+            <Shell>
+              <CorrectionsPage />
             </Shell>
           </ProtectedRoute>
         }

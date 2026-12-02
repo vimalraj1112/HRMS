@@ -4,6 +4,7 @@ import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import type { EmployeeScope } from '../../middleware/rbac.middleware';
 import { addUtcDays, toDateInputValue, todayUtc } from '../../utils/workdays';
 import type { Actor } from '../leave/leave.service';
+import { pendingForApprover } from '../attendance/attendance-requests.service';
 
 const EXPIRING_SOON_DAYS = 30;
 const LATEST_ANNOUNCEMENTS = 5;
@@ -234,6 +235,8 @@ export async function getDashboard(actor: Actor, scope: EmployeeScope) {
   return {
     headcount,
     attendance,
+    /** Attendance corrections waiting for this person to decide. */
+    attendanceCorrections: { pending: await pendingForApprover(actor) },
     leave,
     documents,
     payroll,

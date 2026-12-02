@@ -47,6 +47,8 @@ export interface DashboardRecruitment {
 }
 
 export interface DashboardPayload {
+  /** Attendance corrections waiting for this person to decide. */
+  attendanceCorrections?: { pending: number };
   headcount: DashboardHeadcount;
   attendance: DashboardAttendance;
   leave: DashboardLeave;

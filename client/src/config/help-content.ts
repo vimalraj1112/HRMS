@@ -240,9 +240,11 @@ export const HELP_FAQS: HelpFaq[] = [
     category: 'attendance',
     question: 'I forgot to clock in or out. How is it fixed?',
     answer: [
-      'Employees cannot edit past days. If you forget to clock out, My Attendance shows a reminder for that day. HR records or corrects attendance from the Attendance page using the employee picker; every correction stores who made it and you receive a notification.',
+      'Ask for a correction yourself: on My Attendance choose "Request correction" (or "Fix" on the day), enter the right check-in and/or check-out time and say what happened. If you forgot to clock out, the reminder on the clock card takes you straight there. You can correct the last 30 days; ask HR for anything older.',
+      'Your manager approves or declines it under Attendance → Corrections (HR can too, and handles anyone without a manager). On approval the day is updated and late, half day, overtime and comp-off are worked out again from your shift. You are notified either way, and can cancel a request while it is still waiting.',
+      'HR can also correct any day directly from the Attendance page; every correction records who made it.',
     ],
-    links: [{ label: 'Attendance (HR)', to: '/attendance' }],
+    links: [{ label: 'My Attendance', to: '/attendance/my' }],
   },
   {
     id: 'timesheet-hours',
