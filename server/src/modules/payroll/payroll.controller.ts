@@ -12,6 +12,7 @@ import type {
   ListSalaryStructuresQuery,
   PayslipPrintSheetQuery,
   ProcessPayrollBody,
+  StatutoryPreviewBody,
   UpdateSalaryStructureBody,
 } from './payroll.validator';
 
@@ -43,6 +44,11 @@ export async function createSalaryStructureController(req: Request, res: Respons
     getRequestMeta(req),
   );
   sendCreated(res, structure, 'Salary structure created');
+}
+
+export async function previewStatutoryController(req: Request, res: Response): Promise<void> {
+  const preview = await payrollService.previewStatutory(req.validated?.body as StatutoryPreviewBody);
+  sendSuccess(res, preview, 'Statutory deductions calculated');
 }
 
 export async function updateSalaryStructureController(req: Request, res: Response): Promise<void> {

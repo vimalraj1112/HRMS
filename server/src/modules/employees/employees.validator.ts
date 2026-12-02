@@ -46,6 +46,8 @@ const employeeBase = {
   pfNumber: z.string().trim().max(30).optional(),
   uan: z.string().trim().max(20).optional(),
   payMode: z.string().trim().max(30).optional(),
+  /** False when the employee has opted out of PF. */
+  pfEnabled: z.union([z.boolean(), z.enum(['true', 'false'])]).transform((value) => value === true || value === 'true').optional(),
 };
 
 export const createEmployeeSchema = z.object({
@@ -83,6 +85,7 @@ export const updateEmployeeSchema = z
     pfNumber: z.string().trim().max(30).optional(),
     uan: z.string().trim().max(20).optional(),
     payMode: z.string().trim().max(30).optional(),
+    pfEnabled: z.union([z.boolean(), z.enum(['true', 'false'])]).transform((value) => value === true || value === 'true').optional(),
     profilePhotoUrl: z.string().url().max(500).optional(),
   })
   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {

@@ -450,6 +450,8 @@ model Employee {
   pfNumber              String?        @map("pf_number") @db.VarChar(30)
   uan                   String?        @db.VarChar(20)
   payMode               String?        @map("pay_mode") @db.VarChar(30)
+  /// False when the employee has opted out of PF (allowed above the PF wage ceiling).
+  pfEnabled             Boolean        @default(true) @map("pf_enabled")
   createdAt             DateTime       @default(now()) @map("created_at")
   updatedAt             DateTime       @updatedAt @map("updated_at")
 
@@ -734,6 +736,8 @@ model SalaryStructure {
   tds                Decimal   @default(0) @db.Decimal(12, 2)
   otherDeduction     Decimal   @default(0) @map("other_deduction") @db.Decimal(12, 2)
   netSalary          Decimal   @map("net_salary") @db.Decimal(12, 2)
+  /// When true, payroll calculates PF, ESI, professional tax and TDS by rule; when false it uses the typed amounts.
+  autoStatutory      Boolean   @default(true) @map("auto_statutory")
   isActive           Boolean   @default(true) @map("is_active")
   createdById        String?   @map("created_by_id") @db.Uuid
   createdAt          DateTime  @default(now()) @map("created_at")
@@ -794,6 +798,10 @@ model Payslip {
   daysPresent        Int           @default(0) @map("days_present")
   daysAbsent         Int           @default(0) @map("days_absent")
   daysPaidLeave      Int           @default(0) @map("days_paid_leave")
+  employerPf         Decimal       @default(0) @map("employer_pf") @db.Decimal(12, 2)
+  employerEsi        Decimal       @default(0) @map("employer_esi") @db.Decimal(12, 2)
+  /// How the statutory deductions were worked out (wages, rates, tax projection).
+  statutory          Json?
   lopDays            Int           @default(0) @map("lop_days")
   status             PayrollStatus @default(DRAFT)
   generatedById      String?       @map("generated_by_id") @db.Uuid

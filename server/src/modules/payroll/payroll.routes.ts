@@ -14,6 +14,7 @@ import {
   listPayslipsController,
   listSalaryStructuresController,
   lockPayrollRunController,
+  previewStatutoryController,
   processPayrollController,
   updateSalaryStructureController,
 } from './payroll.controller';
@@ -25,6 +26,7 @@ import {
   payrollIdParamSchema,
   payslipPrintSheetQuerySchema,
   processPayrollSchema,
+  statutoryPreviewSchema,
   updateSalaryStructureSchema,
 } from './payroll.validator';
 
@@ -49,6 +51,13 @@ payrollRouter.post(
   requirePermission(PERMISSIONS.SALARY_MANAGE),
   validate({ body: createSalaryStructureSchema }),
   createSalaryStructureController,
+);
+
+payrollRouter.post(
+  '/salary-structures/preview-statutory',
+  requirePermission(PERMISSIONS.SALARY_MANAGE),
+  validate({ body: statutoryPreviewSchema }),
+  previewStatutoryController,
 );
 
 payrollRouter.patch(

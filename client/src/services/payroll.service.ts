@@ -14,6 +14,8 @@ import type {
   SalaryStructure,
   SalaryStructurePatch,
   SalaryStructurePayload,
+  StatutoryPreview,
+  StatutoryPreviewPayload,
 } from '@/types/payroll';
 import type { Page } from './employee.service';
 
@@ -39,6 +41,11 @@ export async function updateSalaryStructure(
   payload: SalaryStructurePatch,
 ): Promise<SalaryStructure> {
   const response = await api.patch<ApiSuccess<SalaryStructure>>(`/payroll/salary-structures/${id}`, payload);
+  return response.data.data;
+}
+
+export async function previewStatutory(payload: StatutoryPreviewPayload): Promise<StatutoryPreview> {
+  const response = await api.post<ApiSuccess<StatutoryPreview>>('/payroll/salary-structures/preview-statutory', payload);
   return response.data.data;
 }
 

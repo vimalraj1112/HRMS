@@ -328,10 +328,24 @@ export const HELP_FAQS: HelpFaq[] = [
     roles: ['SUPER_ADMIN', 'FINANCE', 'HR_ADMIN'],
     answer: [
       'A salary structure is a dated revision. Gross = basic + HRA + transport + medical + other allowance. Net = gross − PF − ESI − professional tax − TDS − other deductions, and deductions may not exceed gross.',
+      'By default PF, ESI, professional tax and TDS are calculated by rule ("Calculate by rule") and the form previews them as you type. Switch a structure to "Enter manually" only for special cases; payroll then uses the typed amounts unchanged.',
       'Each employee has at most one open-ended structure: adding a new revision automatically closes the previous one the day before. A revision that has already taken effect or has payslips can only be deactivated, not edited.',
       'Finance owns compensation. HR Admin can read salaries and payslips but cannot change them.',
     ],
     links: [{ label: 'Salary Structures', to: '/payroll/salary' }],
+  },
+  {
+    id: 'statutory-deductions',
+    category: 'payroll',
+    question: 'How are PF, ESI, professional tax and TDS calculated?',
+    answer: [
+      'PF: 12% of earned basic salary, on basic up to the ₹15,000 PF wage ceiling. Your employer contributes the same 12%, part of which goes to the pension scheme. Employees who have opted out of PF have nothing deducted.',
+      'ESI: 0.75% of gross pay when your monthly gross is ₹21,000 or less (your employer adds 3.25%). Above that, ESI does not apply.',
+      'Professional tax: the monthly slab for your state (from your address, otherwise the company default). Some states charge a higher amount in February.',
+      'TDS: income tax under the new regime. Payroll projects your salary for the whole financial year (April to March), subtracts the ₹75,000 standard deduction, works out the annual tax with the ₹12 lakh rebate and 4% cess, then spreads whatever has not yet been deducted evenly over the remaining months.',
+      'Open any payslip and expand "How deductions were calculated" to see the exact figures used.',
+    ],
+    links: [{ label: 'My Payslips', to: '/payroll/payslips' }],
   },
 
   // ── Profile & documents ───────────────────────────────────

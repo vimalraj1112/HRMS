@@ -25,6 +25,8 @@ export interface SalaryStructure {
   tds: number;
   otherDeduction: number;
   netSalary: number;
+  /** True when PF, ESI, PT and TDS are calculated by rule rather than typed in. */
+  autoStatutory: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -66,6 +68,9 @@ export interface Payslip {
   otherDeduction: number;
   totalDeductions: number;
   netSalary: number;
+  employerPf: number;
+  employerEsi: number;
+  statutory: StatutoryBreakdown | null;
   workingDays: number;
   daysPresent: number;
   daysAbsent: number;
@@ -173,7 +178,52 @@ export interface SalaryStructurePayload {
   professionalTax?: number;
   tds?: number;
   otherDeduction?: number;
+  autoStatutory?: boolean;
   isActive?: boolean;
+}
+
+/** How the statutory deductions were worked out (stored on each payslip). */
+export interface StatutoryBreakdown {
+  regime: 'NEW';
+  pf: { wage: number; employee: number; employerEpf: number; employerEps: number; employerTotal: number; capAtCeiling: boolean };
+  esi: { covered: boolean; wage: number; employee: number; employer: number };
+  professionalTax: { state: string; stateName: string; amount: number };
+  tds: {
+    grossIncome: number;
+    standardDeduction: number;
+    taxableIncome: number;
+    slabTax: number;
+    rebate: number;
+    surcharge: number;
+    cess: number;
+    totalTax: number;
+    projectedIncome: number;
+    taxDeductedSoFar: number;
+    monthsRemaining: number;
+    monthly: number;
+  };
+}
+
+export interface StatutoryPreviewPayload {
+  employeeId: string;
+  basicSalary: number;
+  hra?: number;
+  transportAllowance?: number;
+  medicalAllowance?: number;
+  otherAllowance?: number;
+}
+
+export interface StatutoryPreview {
+  grossSalary: number;
+  pf: number;
+  esi: number;
+  professionalTax: number;
+  tds: number;
+  employerPf: number;
+  employerEsi: number;
+  totalDeductions: number;
+  netSalary: number;
+  breakdown: StatutoryBreakdown;
 }
 
 export interface SalaryStructurePatch {
@@ -189,6 +239,7 @@ export interface SalaryStructurePatch {
   tds?: number;
   otherDeduction?: number;
   isActive?: boolean;
+  autoStatutory?: boolean;
 }
 
 export interface ProcessPayrollPayload {

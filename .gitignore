@@ -31,3 +31,6 @@ Thumbs.db
 # misc
 *.tsbuildinfo
 .eslintcache
+
+# Local test credentials sheet
+docs/TEST-LOGINS.md

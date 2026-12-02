@@ -34,6 +34,8 @@ export const createSalaryStructureSchema = z
     professionalTax: nonNegativeNumber.default(0),
     tds: nonNegativeNumber.default(0),
     otherDeduction: nonNegativeNumber.default(0),
+    /** When true (the default) PF, ESI, PT and TDS are calculated by rule and the typed amounts are ignored. */
+    autoStatutory: z.boolean().default(true),
     isActive: z.boolean().default(true),
   })
   .refine((value) => value.basicSalary > 0, {
@@ -55,6 +57,7 @@ export const updateSalaryStructureSchema = z
     professionalTax: nonNegativeNumber.optional(),
     tds: nonNegativeNumber.optional(),
     otherDeduction: nonNegativeNumber.optional(),
+    autoStatutory: z.boolean().optional(),
     isActive: z.boolean().optional(),
   })
   .refine((value) => Object.values(value).some((entry) => entry !== undefined), {
@@ -97,3 +100,14 @@ export type ListPayrollRunsQuery = z.infer<typeof listPayrollRunsQuerySchema>;
 export type ProcessPayrollBody = z.infer<typeof processPayrollSchema>;
 export type ListPayslipsQuery = z.infer<typeof listPayslipsQuerySchema>;
 export type PayslipPrintSheetQuery = z.infer<typeof payslipPrintSheetQuerySchema>;
+/** Earnings to preview statutory deductions for, before a structure is saved. */
+export const statutoryPreviewSchema = z.object({
+  employeeId: z.string().uuid(),
+  basicSalary: nonNegativeNumber,
+  hra: nonNegativeNumber.default(0),
+  transportAllowance: nonNegativeNumber.default(0),
+  medicalAllowance: nonNegativeNumber.default(0),
+  otherAllowance: nonNegativeNumber.default(0),
+});
+
+export type StatutoryPreviewBody = z.infer<typeof statutoryPreviewSchema>;

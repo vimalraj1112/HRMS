@@ -59,6 +59,7 @@ const fullSchema = z.object({
   pfNumber: optionalText(30),
   uan: optionalText(20),
   payMode: optionalText(30),
+  pfEnabled: z.enum(['true', 'false']),
 });
 
 const selfSchema = z.object({
@@ -197,6 +198,7 @@ function FullEmployeeForm({ mode, defaultValues, isSubmitting, formError, onSubm
       pfNumber: defaultValues?.pfNumber ?? '',
       uan: defaultValues?.uan ?? '',
       payMode: defaultValues?.payMode ?? '',
+      pfEnabled: defaultValues?.pfEnabled === false ? 'false' : 'true',
     },
   });
 
@@ -333,6 +335,15 @@ function FullEmployeeForm({ mode, defaultValues, isSubmitting, formError, onSubm
           <Input label="PF number" error={errors.pfNumber?.message} {...form.register('pfNumber')} />
           <Input label="UAN" error={errors.uan?.message} {...form.register('uan')} />
         </div>
+        <Select
+          label="PF contribution"
+          hint="Employees earning above the PF wage ceiling may opt out. Payroll then deducts no PF."
+          options={[
+            { value: 'true', label: 'Contributes to PF' },
+            { value: 'false', label: 'Opted out of PF' },
+          ]}
+          {...form.register('pfEnabled')}
+        />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="ESI account number" error={errors.esiNumber?.message} {...form.register('esiNumber')} />
           <Select

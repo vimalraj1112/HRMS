@@ -20,7 +20,20 @@ interface SalaryStructureRow {
 interface PayslipRow {
   id: string;
   employeeId: string;
+  basicSalary: number;
+  hra: number;
+  transportAllowance: number;
+  medicalAllowance: number;
+  otherAllowance: number;
   grossSalary: number;
+  pf: number;
+  esi: number;
+  professionalTax: number;
+  tds: number;
+  totalDeductions: number;
+  employerPf: number;
+  employerEsi: number;
+  statutory: { regime: string; pf: { wage: number }; tds: { monthsRemaining: number } } | null;
   netSalary: number;
   workingDays: number;
   daysPresent: number;
@@ -143,6 +156,7 @@ describe('/api/v1/payroll', () => {
         professionalTax: 200,
         tds: 1000,
         otherDeduction: 0,
+        autoStatutory: false,
       })
       .expect(201);
 
@@ -164,6 +178,69 @@ describe('/api/v1/payroll', () => {
       .set(bearer(finance))
       .send({ employeeId: employeeRecordId, effectiveFrom, basicSalary: 0 })
       .expect(400);
+  });
+
+  it('previews statutory deductions for a structure before it is saved', async () => {
+    const preview = await request(app)
+      .post('/api/v1/payroll/salary-structures/preview-statutory')
+      .set(bearer(finance))
+      .send({ employeeId: employeeRecordId, basicSalary: 60000, hra: 24000, otherAllowance: 36000 })
+      .expect(200);
+
+    const data = preview.body.data as {
+      grossSalary: number;
+      pf: number;
+      esi: number;
+      professionalTax: number;
+      tds: number;
+      employerPf: number;
+      totalDeductions: number;
+      netSalary: number;
+      breakdown: { professionalTax: { amount: number }; tds: { totalTax: number } };
+    };
+
+    // PF is capped at the 15,000 wage ceiling; ESI does not apply above 21,000 gross.
+    expect(data.grossSalary).toBe(120000);
+    expect(data.pf).toBe(1800);
+    expect(data.employerPf).toBe(1800);
+    expect(data.esi).toBe(0);
+    expect(data.professionalTax).toBe(data.breakdown.professionalTax.amount);
+    // 14.4 lakh a year under the new regime: 88,140 tax spread over 12 months.
+    expect(data.breakdown.tds.totalTax).toBe(88140);
+    expect(data.tds).toBe(7345);
+    expect(data.netSalary).toBe(data.grossSalary - data.totalDeductions);
+
+    await request(app)
+      .post('/api/v1/payroll/salary-structures/preview-statutory')
+      .set(bearer(employee))
+      .send({ employeeId: employeeRecordId, basicSalary: 60000 })
+      .expect(403);
+  });
+
+  it('calculates deductions by rule when a structure is saved with autoStatutory', async () => {
+    const future = new Date(Date.UTC(new Date().getUTCFullYear() + 3, 0, 1));
+    const created = await request(app)
+      .post('/api/v1/payroll/salary-structures')
+      .set(bearer(finance))
+      .send({
+        employeeId: employeeRecordId,
+        effectiveFrom: toDateInputValue(future),
+        basicSalary: 10000,
+        hra: 4000,
+        otherAllowance: 2000,
+        // Typed amounts are ignored when the engine is on.
+        pf: 9999,
+        tds: 9999,
+      })
+      .expect(201);
+
+    const structure = created.body.data as SalaryStructureRow & { pf: number; esi: number; tds: number; autoStatutory: boolean };
+    expect(structure.autoStatutory).toBe(true);
+    expect(structure.pf).toBe(1200);
+    expect(structure.esi).toBe(120);
+    expect(structure.tds).toBe(0);
+
+    await request(app).delete(`/api/v1/payroll/salary-structures/${structure.id}`).set(bearer(finance)).expect(200);
   });
 
   it('lets finance adjust an open structure and deactivates the previous one', async () => {
@@ -232,6 +309,17 @@ describe('/api/v1/payroll', () => {
     expect(slip.daysPresent + slip.daysPaidLeave + slip.daysAbsent).toBe(slip.workingDays);
     expect(slip.lopDays).toBe(slip.daysAbsent);
     expect(mine?.netSalary).toBeLessThanOrEqual(mine?.grossSalary ?? 0);
+
+    // Seeded structures use the statutory engine: earnings add up to the paid gross,
+    // deductions come with their working, and the employer's PF is recorded.
+    const earnings = slip.basicSalary + slip.hra + slip.transportAllowance + slip.medicalAllowance + slip.otherAllowance;
+    expect(Math.round(earnings * 100) / 100).toBe(slip.grossSalary);
+    expect(slip.statutory?.regime).toBe('NEW');
+    expect(slip.pf).toBeGreaterThan(0);
+    expect(slip.employerPf).toBeGreaterThanOrEqual(slip.pf);
+    expect(slip.statutory?.tds.monthsRemaining).toBeGreaterThan(0);
+    const deductions = slip.pf + slip.esi + slip.professionalTax + slip.tds;
+    expect(Math.round(deductions * 100) / 100).toBe(slip.totalDeductions);
 
     const duplicated = await request(app)
       .post('/api/v1/payroll/runs/process')

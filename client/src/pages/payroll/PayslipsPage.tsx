@@ -21,7 +21,7 @@ import {
   getPayslipPrintSheet,
   listPayslips,
 } from '@/services/payroll.service';
-import type { Payslip } from '@/types/payroll';
+import type { Payslip, StatutoryBreakdown } from '@/types/payroll';
 
 const MONTHS = [
   'January',
@@ -359,10 +359,61 @@ function PayslipDialog({ payslip: summary, onClose }: { payslip: Payslip; onClos
           <span className="text-lg font-semibold tabular-nums text-brand-900">{money(payslip.netSalary)}</span>
         </div>
 
+        {payslip.statutory ? <StatutoryWorking payslip={payslip} statutory={payslip.statutory} /> : null}
+
         {payslip.lockedAt ? (
           <p className="text-xs text-slate-500">This payslip was locked and can no longer be regenerated.</p>
         ) : null}
       </div>
     </Modal>
+  );
+}
+/** The working behind each statutory deduction, so employees can check their own payslip. */
+function StatutoryWorking({ payslip, statutory }: { payslip: Payslip; statutory: StatutoryBreakdown }) {
+  const { pf, esi, professionalTax, tds } = statutory;
+  const lines: Array<{ label: string; detail: string }> = [
+    {
+      label: 'PF',
+      detail:
+        pf.wage === 0
+          ? 'Not deducted: opted out of PF.'
+          : `12% of ${money(pf.wage)}${pf.capAtCeiling && pf.wage === 15000 ? ' (basic capped at the PF wage ceiling)' : ' earned basic'}.`,
+    },
+    {
+      label: 'ESI',
+      detail: esi.covered ? `0.75% of ${money(esi.wage)} gross, rounded up.` : 'Not applicable: monthly gross is above ₹21,000.',
+    },
+    { label: 'Professional tax', detail: `${professionalTax.stateName} slab for ${money(payslip.grossSalary)} gross.` },
+    {
+      label: 'TDS',
+      detail:
+        tds.totalTax === 0
+          ? `No tax: projected taxable income ${money(tds.taxableIncome)} is within the ₹12 lakh rebate.`
+          : `Projected annual income ${money(tds.projectedIncome)} − standard deduction ${money(tds.standardDeduction)} = taxable ${money(tds.taxableIncome)}. ` +
+            `Annual tax ${money(tds.totalTax)} (incl. 4% cess), ${money(tds.taxDeductedSoFar)} already deducted, rest spread over ${tds.monthsRemaining} month${tds.monthsRemaining === 1 ? '' : 's'}.`,
+    },
+  ];
+
+  return (
+    <details className="group rounded-lg border border-slate-200 text-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 font-medium text-slate-700 hover:bg-slate-50">
+        How deductions were calculated
+        <span className="text-xs font-normal text-slate-500">New tax regime</span>
+      </summary>
+      <dl className="space-y-2 border-t border-slate-100 px-4 py-3">
+        {lines.map((line) => (
+          <div key={line.label} className="grid grid-cols-[110px_1fr] gap-3">
+            <dt className="text-slate-500">{line.label}</dt>
+            <dd className="text-slate-700">{line.detail}</dd>
+          </div>
+        ))}
+        <div className="grid grid-cols-[110px_1fr] gap-3 border-t border-slate-100 pt-2">
+          <dt className="text-slate-500">Employer pays</dt>
+          <dd className="text-slate-700">
+            PF {money(payslip.employerPf)} (pension {money(pf.employerEps)}) · ESI {money(payslip.employerEsi)}. Not deducted from your pay.
+          </dd>
+        </div>
+      </dl>
+    </details>
   );
 }

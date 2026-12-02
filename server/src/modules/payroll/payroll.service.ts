@@ -1,4 +1,5 @@
-import { AuditAction, PayrollStatus, type Prisma } from '@prisma/client';
+import { AuditAction, PayrollStatus, Prisma } from '@prisma/client';
+import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
 import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import type { EmployeeScope } from '../../middleware/rbac.middleware';
@@ -9,12 +10,14 @@ import { buildPaginationMeta } from '../../utils/apiResponse';
 import { eachUtcDay, isWeekend, toDateInputValue, toUtcDate } from '../../utils/workdays';
 import { notifyEmployee } from '../notifications/notifications.service';
 import type { Actor } from '../leave/leave.service';
+import { calculateStatutory, financialYearOf, resolvePtState, type StatutoryResult } from './statutory';
 import type {
   CreateSalaryStructureBody,
   ListPayrollRunsQuery,
   ListPayslipsQuery,
   ListSalaryStructuresQuery,
   ProcessPayrollBody,
+  StatutoryPreviewBody,
   UpdateSalaryStructureBody,
 } from './payroll.validator';
 
@@ -48,6 +51,7 @@ const SALARY_SELECT = {
   tds: true,
   otherDeduction: true,
   netSalary: true,
+  autoStatutory: true,
   isActive: true,
   createdAt: true,
   updatedAt: true,
@@ -112,6 +116,81 @@ function computeTotals(input: {
   return { grossSalary, totalDeductions, netSalary: round2(grossSalary - totalDeductions) };
 }
 
+/* ───────────── Statutory deductions ───────────── */
+
+const STATUTORY_EMPLOYEE_SELECT = { id: true, status: true, state: true, gender: true, pfEnabled: true } as const;
+
+interface StatutoryEmployee {
+  state: string | null;
+  gender: string | null;
+  pfEnabled: boolean;
+}
+
+interface Earnings {
+  basicSalary: number;
+  hra: number;
+  transportAllowance: number;
+  medicalAllowance: number;
+  otherAllowance: number;
+}
+
+const sumEarnings = (earnings: Earnings): number =>
+  round2(earnings.basicSalary + earnings.hra + earnings.transportAllowance + earnings.medicalAllowance + earnings.otherAllowance);
+
+function statutoryBase(employee: StatutoryEmployee) {
+  return {
+    pfEnabled: employee.pfEnabled,
+    pfCapAtCeiling: env.PAYROLL_PF_CAP_AT_CEILING,
+    ptState: resolvePtState(employee.state, env.PAYROLL_PT_STATE),
+    gender: employee.gender,
+  };
+}
+
+/**
+ * The steady-state monthly deductions for a structure: a full month worked,
+ * with the year's tax spread evenly over twelve months. Payroll recalculates
+ * on actual earnings each month.
+ */
+function estimateStatutory(employee: StatutoryEmployee, earnings: Earnings): StatutoryResult {
+  const gross = sumEarnings(earnings);
+  return calculateStatutory({
+    ...statutoryBase(employee),
+    month: 4,
+    monthlyBasic: earnings.basicSalary,
+    monthlyGross: gross,
+    earnedBasic: earnings.basicSalary,
+    earnedGross: gross,
+    paidSoFar: 0,
+    taxDeductedSoFar: 0,
+  });
+}
+
+function pickDeductions(result: StatutoryResult) {
+  return { pf: result.pf, esi: result.esi, professionalTax: result.professionalTax, tds: result.tds };
+}
+
+export async function previewStatutory(body: StatutoryPreviewBody) {
+  const employee = await prisma.employee.findUnique({ where: { id: body.employeeId }, select: STATUTORY_EMPLOYEE_SELECT });
+  if (!employee) throw ApiError.notFound('Employee record not found');
+
+  const result = estimateStatutory(employee, body);
+  const grossSalary = sumEarnings(body);
+  const totalDeductions = round2(result.pf + result.esi + result.professionalTax + result.tds);
+
+  return {
+    grossSalary,
+    pf: result.pf,
+    esi: result.esi,
+    professionalTax: result.professionalTax,
+    tds: result.tds,
+    employerPf: result.employerPf,
+    employerEsi: result.employerEsi,
+    totalDeductions,
+    netSalary: round2(grossSalary - totalDeductions),
+    breakdown: result.breakdown,
+  };
+}
+
 function assertCanReadSalary(scope: EmployeeScope, actor: Actor, employeeId: string): void {
   if (actor.employeeId === employeeId && hasPermission(actor.role, PERMISSIONS.SALARY_READ_OWN)) return;
   assertEmployeeAccess(scope, employeeId);
@@ -149,7 +228,7 @@ export async function getSalaryStructure(id: string, scope: EmployeeScope) {
 export async function createSalaryStructure(body: CreateSalaryStructureBody, actor: Actor, meta: RequestMeta) {
   const employee = await prisma.employee.findUnique({
     where: { id: body.employeeId },
-    select: { id: true, status: true },
+    select: STATUTORY_EMPLOYEE_SELECT,
   });
   if (!employee) throw ApiError.notFound('Employee record not found');
   if (employee.status === 'TERMINATED') {
@@ -157,7 +236,8 @@ export async function createSalaryStructure(body: CreateSalaryStructureBody, act
   }
 
   const effectiveFrom = toUtcDate(body.effectiveFrom);
-  const totals = computeTotals(body);
+  const amounts = body.autoStatutory ? { ...body, ...pickDeductions(estimateStatutory(employee, body)) } : body;
+  const totals = computeTotals(amounts);
   if (totals.netSalary < 0) {
     throw ApiError.unprocessable('Total deductions cannot exceed the gross salary');
   }
@@ -194,12 +274,13 @@ export async function createSalaryStructure(body: CreateSalaryStructureBody, act
         medicalAllowance: body.medicalAllowance,
         otherAllowance: body.otherAllowance,
         grossSalary: totals.grossSalary,
-        pf: body.pf,
-        esi: body.esi,
-        professionalTax: body.professionalTax,
-        tds: body.tds,
-        otherDeduction: body.otherDeduction,
+        pf: amounts.pf,
+        esi: amounts.esi,
+        professionalTax: amounts.professionalTax,
+        tds: amounts.tds,
+        otherDeduction: amounts.otherDeduction,
         netSalary: totals.netSalary,
+        autoStatutory: body.autoStatutory,
         isActive: body.isActive,
         createdById: actor.id,
       },
@@ -252,6 +333,13 @@ export async function updateSalaryStructure(
     otherDeduction: body.otherDeduction ?? toNumber(existing.otherDeduction),
   };
 
+  const autoStatutory = body.autoStatutory ?? existing.autoStatutory;
+  if (autoStatutory) {
+    const employee = await prisma.employee.findUnique({ where: { id: existing.employeeId }, select: STATUTORY_EMPLOYEE_SELECT });
+    if (!employee) throw ApiError.notFound('Employee record not found');
+    Object.assign(merged, pickDeductions(estimateStatutory(employee, merged)));
+  }
+
   const totals = computeTotals(merged);
   if (totals.netSalary < 0) {
     throw ApiError.unprocessable('Total deductions cannot exceed the gross salary');
@@ -273,6 +361,7 @@ export async function updateSalaryStructure(
       tds: merged.tds,
       otherDeduction: merged.otherDeduction,
       netSalary: totals.netSalary,
+      autoStatutory,
       ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
     },
     select: SALARY_SELECT,
@@ -451,8 +540,24 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
 
   const employees = await prisma.employee.findMany({
     where: { status: { not: 'TERMINATED' } },
-    select: { id: true, joiningDate: true, exitDate: true },
+    select: { id: true, joiningDate: true, exitDate: true, state: true, gender: true, pfEnabled: true },
   });
+
+  // Salary paid and TDS deducted earlier in this financial year drive the TDS projection.
+  const financialYear = financialYearOf(year, month);
+  const periodKey = year * 12 + month;
+  const earlierSlips = await prisma.payslip.findMany({
+    where: { OR: [{ year: financialYear, month: { gte: 4 } }, { year: financialYear + 1, month: { lte: 3 } }] },
+    select: { employeeId: true, year: true, month: true, grossSalary: true, tds: true },
+  });
+  const historyByEmployee = new Map<string, { paid: number; tds: number }>();
+  for (const slip of earlierSlips) {
+    if (slip.year * 12 + slip.month >= periodKey) continue;
+    const entry = historyByEmployee.get(slip.employeeId) ?? { paid: 0, tds: 0 };
+    entry.paid += toNumber(slip.grossSalary);
+    entry.tds += toNumber(slip.tds);
+    historyByEmployee.set(slip.employeeId, entry);
+  }
 
   const holidays = await prisma.holiday.findMany({
     where: { isActive: true, date: { gte: start, lte: end } },
@@ -479,6 +584,7 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
       professionalTax: true,
       tds: true,
       otherDeduction: true,
+      autoStatutory: true,
     },
   });
 
@@ -505,6 +611,9 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     otherDeduction: number;
     totalDeductions: number;
     netSalary: number;
+    employerPf: number;
+    employerEsi: number;
+    statutory: Prisma.InputJsonValue | typeof Prisma.JsonNull;
     workingDays: number;
     daysPresent: number;
     daysAbsent: number;
@@ -523,13 +632,14 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     if (employee.exitDate && employee.exitDate < start) continue;
 
     const attendance = await attendanceSummaryFor(employee.id, year, month, holidayDates);
-    const grossSalary = round2(
-      toNumber(structure.basicSalary) +
-        toNumber(structure.hra) +
-        toNumber(structure.transportAllowance) +
-        toNumber(structure.medicalAllowance) +
-        toNumber(structure.otherAllowance),
-    );
+    const monthly: Earnings = {
+      basicSalary: toNumber(structure.basicSalary),
+      hra: toNumber(structure.hra),
+      transportAllowance: toNumber(structure.transportAllowance),
+      medicalAllowance: toNumber(structure.medicalAllowance),
+      otherAllowance: toNumber(structure.otherAllowance),
+    };
+    const grossSalary = sumEarnings(monthly);
 
     // Unpaid days are paid at the monthly daily rate.
     const lopDays = attendance.absent;
@@ -537,22 +647,48 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     const lopAmount = round2(dailyRate * lopDays);
     const paidGross = round2(Math.max(0, grossSalary - lopAmount));
 
-    const pf = round2(toNumber(structure.pf));
-    const esi = round2(toNumber(structure.esi));
-    const professionalTax = round2(toNumber(structure.professionalTax));
-    const tds = round2(toNumber(structure.tds));
+    // Every earning shrinks in the same proportion, so the payslip adds up and PF follows earned basic.
+    const ratio = grossSalary > 0 ? paidGross / grossSalary : 0;
+    const earned: Earnings = {
+      basicSalary: round2(monthly.basicSalary * ratio),
+      hra: round2(monthly.hra * ratio),
+      transportAllowance: round2(monthly.transportAllowance * ratio),
+      medicalAllowance: round2(monthly.medicalAllowance * ratio),
+      otherAllowance: 0,
+    };
+    earned.otherAllowance = round2(
+      paidGross - (earned.basicSalary + earned.hra + earned.transportAllowance + earned.medicalAllowance),
+    );
+
+    let statutory: StatutoryResult | null = null;
+    if (structure.autoStatutory) {
+      const history = historyByEmployee.get(employee.id) ?? { paid: 0, tds: 0 };
+      statutory = calculateStatutory({
+        ...statutoryBase(employee),
+        month,
+        monthlyBasic: monthly.basicSalary,
+        monthlyGross: grossSalary,
+        earnedBasic: earned.basicSalary,
+        earnedGross: paidGross,
+        paidSoFar: history.paid,
+        taxDeductedSoFar: history.tds,
+      });
+    }
+
+    const pf = statutory ? statutory.pf : round2(toNumber(structure.pf));
+    const esi = statutory ? statutory.esi : round2(toNumber(structure.esi));
+    const professionalTax = statutory ? statutory.professionalTax : round2(toNumber(structure.professionalTax));
     const otherDeduction = round2(toNumber(structure.otherDeduction));
+    // TDS never pushes net pay below zero in a month with heavy loss of pay.
+    const tdsDue = statutory ? statutory.tds : round2(toNumber(structure.tds));
+    const tds = round2(Math.min(tdsDue, Math.max(0, paidGross - pf - esi - professionalTax - otherDeduction)));
     const totalDeductions = round2(pf + esi + professionalTax + tds + otherDeduction);
 
     drafts.push({
       employeeId: employee.id,
       month,
       year,
-      basicSalary: toNumber(structure.basicSalary),
-      hra: toNumber(structure.hra),
-      transportAllowance: toNumber(structure.transportAllowance),
-      medicalAllowance: toNumber(structure.medicalAllowance),
-      otherAllowance: toNumber(structure.otherAllowance),
+      ...earned,
       grossSalary: paidGross,
       pf,
       esi,
@@ -561,6 +697,9 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
       otherDeduction,
       totalDeductions,
       netSalary: round2(paidGross - totalDeductions),
+      employerPf: statutory?.employerPf ?? 0,
+      employerEsi: statutory?.employerEsi ?? 0,
+      statutory: statutory ? (JSON.parse(JSON.stringify(statutory.breakdown)) as Prisma.InputJsonValue) : Prisma.JsonNull,
       workingDays: attendance.workingDays,
       daysPresent: attendance.present,
       daysAbsent: attendance.absent,
@@ -725,6 +864,9 @@ const PAYSLIP_SELECT = {
   otherDeduction: true,
   totalDeductions: true,
   netSalary: true,
+  employerPf: true,
+  employerEsi: true,
+  statutory: true,
   workingDays: true,
   daysPresent: true,
   daysAbsent: true,
@@ -750,6 +892,8 @@ const PAYSLIP_MONEY_FIELDS = [
   'otherDeduction',
   'totalDeductions',
   'netSalary',
+  'employerPf',
+  'employerEsi',
 ] as const;
 
 function serializePayslip<T extends Record<(typeof PAYSLIP_MONEY_FIELDS)[number], Prisma.Decimal>>(payslip: T) {

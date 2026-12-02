@@ -15,7 +15,7 @@ The foundations are better than most in-house HRMS projects:
 Three gaps keep it from being "market-ready":
 
 1. ~~**Attendance relies on typed-in times.**~~ Employees could mark today themselves, but they typed their own check-in time, so it worked on trust. **Done:** server-timed self clock-in/out shipped after this review (see the roadmap).
-2. **Payroll does not calculate statutory deductions.** PF, ESI, professional tax and TDS are typed in per salary structure rather than calculated by rule. Indian buyers judge an HRMS largely on payroll compliance.
+2. ~~**Payroll does not calculate statutory deductions.**~~ **Done:** a statutory engine now calculates PF, ESI, professional tax and TDS (new regime) by rule (see the roadmap).
 3. **The system never sends email.** SMTP settings exist in `server/src/config/env.ts`, but nothing uses them. So there are no emailed payslips, approval alerts or password reset.
 
 Fixing these three would move it from "good internal tool" to "credible product".
@@ -28,7 +28,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Attendance | Server-timed employee clock-in/out with automatic Late and Half day; HR records and corrects any day | Essential | **Closer.** Clock-in now done. Still missing: shifts, geo/IP rules, regularisation requests and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays | Essential | **Mostly on par.** Missing: accrual and carry-forward rules, comp-off, sandwich rule, leave encashment |
-| Payroll | Salary structures, monthly runs, loss-of-pay from absences, printable and PDF payslips | Essential | **Behind.** Deductions are typed in, not calculated. No bank transfer file, no Form 16, PF ECR or ESI returns, reimbursements, arrears or full-and-final settlement |
+| Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), printable and PDF payslips | Essential | **Closer.** Deductions are now calculated by rule. Still missing: bank transfer file, Form 16, PF ECR and ESI returns, reimbursements, arrears and full-and-final settlement |
 | Recruitment | Jobs, candidates, interviews with recommendations, offers | Useful | **Fair** as a basic tracker. Missing: careers page, résumé parsing, offer letter templates, e-signature |
 | Performance | Goals, KPIs, quarterly/half-yearly/annual reviews | Useful | **Basic.** Missing: 360° feedback, self-appraisal cycles, rating calibration, pay-revision link |
 | Documents | Upload, verify, download (Aadhaar, PAN, certificates…) | Essential | **On par.** Missing: expiry reminders, generated letters |
@@ -50,13 +50,13 @@ The roadmap is ordered by business value per unit of effort.
    - Work-from location, the IP address is stored, and a reminder appears for a missed clock-out.
    - Configured with `ATTENDANCE_TIMEZONE`, `OFFICE_START_TIME`, `LATE_GRACE_MINUTES` and `HALF_DAY_MINUTES`.
    - *Still to do:* IP allow-list or geofence, and a "regularise" request so employees can fix a missed punch themselves.
-2. **Statutory payroll engine:**
-   - PF at 12% of basic, capped at the wage ceiling
-   - ESI at 0.75% / 3.25% under the wage threshold
-   - state-wise professional tax slabs
-   - TDS from declared regime and investments
-
-   Rates should be configurable in Settings, not hard-coded.
+2. **Statutory payroll engine.** ✅ *Done.*
+   - PF: 12% of earned basic capped at the ₹15,000 ceiling, with an employer EPF/EPS split and a per-employee opt-out.
+   - ESI: 0.75% / 3.25% up to ₹21,000 gross.
+   - Professional tax slabs for KA, MH (separate women's slabs), TS, AP, WB and GJ, chosen from the employee's state.
+   - TDS under the new regime: projected for the year, 87A rebate with marginal relief, surcharge and cess, spread over the remaining months.
+   - Payroll calculates on earned (after loss-of-pay) wages. Payslips store employer contributions and the full working, and salary structures preview it live.
+   - *Still to do:* the old regime with investment declarations, income from a previous employer, PF ECR and ESI return files, Form 16, and rates editable in Settings (they are in code today).
 3. **Email delivery:** wire up the existing SMTP config with a job queue. Redis (`ioredis`) is already a dependency. Use it for:
    - leave and approval alerts
    - payslip-ready notices with the PDF attached
@@ -99,11 +99,11 @@ The roadmap is ordered by business value per unit of effort.
 | Core HR records | ★★★★☆ | Complete and well-structured |
 | Attendance | ★★★☆☆ | Clock-in done; no shifts or geo rules yet |
 | Leave | ★★★★☆ | Good workflow; needs policy rules |
-| Payroll (India) | ★★☆☆☆ | Runs payroll, but compliance is manual |
+| Payroll (India) | ★★★☆☆ | Statutory deductions automated; filings and old regime not yet |
 | Recruitment | ★★★☆☆ | Good tracker; no careers page or letters |
 | Performance | ★★★☆☆ | Goals and reviews; no 360° |
 | Security and audit | ★★★★☆ | Strong base; add SSO/2FA |
 | UX and help | ★★★★☆ | Clean, consistent, role-aware help |
 | Integrations and notifications | ★☆☆☆☆ | In-app only |
 
-**Recommendation:** with self clock-in done, build Priority 1 items 2–3 next: statutory payroll and email. They are the features a buyer checks first in a demo, and the data model already supports most of the work.
+**Recommendation:** with self clock-in and statutory payroll done, build email delivery (Priority 1, item 3) next. They are the features a buyer checks first in a demo, and the data model already supports most of the work.

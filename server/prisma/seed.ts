@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { prisma } from '../src/config/prisma';
+import { calculateStatutory, resolvePtState } from '../src/modules/payroll/statutory';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -712,19 +713,44 @@ export async function runSeed(): Promise<void> {
 
   // Salary structures. Deterministic bands keep demo payroll stable across reseeds.
   const salaryRows: Prisma.SalaryStructureCreateManyInput[] = [];
+  // Deductions come from the statutory engine (autoStatutory), like any structure saved in the app.
   const BANDS = [
-    { min: 90000, basic: 45000, hra: 18000, transport: 3200, medical: 1500, other: 1200, pf: 5400, esi: 0, professionalTax: 200 },
-    { min: 60000, basic: 30000, hra: 12000, transport: 2500, medical: 1250, other: 900, pf: 3600, esi: 0, professionalTax: 200 },
-    { min: 45000, basic: 22500, hra: 9000, transport: 2000, medical: 1000, other: 700, pf: 2700, esi: 300, professionalTax: 200 },
-    { min: 30000, basic: 15000, hra: 6000, transport: 1600, medical: 750, other: 500, pf: 1800, esi: 187.5, professionalTax: 150 },
-    { min: 0, basic: 8000, hra: 3200, transport: 800, medical: 500, other: 300, pf: 960, esi: 98.75, professionalTax: 0 },
+    { basic: 60000, hra: 24000, transport: 3200, medical: 1500, other: 31300 },
+    { basic: 45000, hra: 18000, transport: 3200, medical: 1500, other: 1200 },
+    { basic: 30000, hra: 12000, transport: 2500, medical: 1250, other: 900 },
+    { basic: 22500, hra: 9000, transport: 2000, medical: 1000, other: 700 },
+    { basic: 15000, hra: 6000, transport: 1600, medical: 750, other: 500 },
+    { basic: 8000, hra: 3200, transport: 800, medical: 500, other: 300 },
   ];
+
+  const statutoryProfiles = new Map(
+    (
+      await prisma.employee.findMany({
+        where: { id: { in: employeeIds } },
+        select: { id: true, state: true, gender: true, pfEnabled: true },
+      })
+    ).map((row) => [row.id, row]),
+  );
 
   for (const [index, employee] of createdEmployees.entries()) {
     const band = BANDS[index % BANDS.length];
     if (!band) throw new Error('Seed salary band is missing');
     const gross = band.basic + band.hra + band.transport + band.medical + band.other;
-    const deductions = band.pf + band.esi + band.professionalTax;
+    const profile = statutoryProfiles.get(employee.id);
+    const statutory = calculateStatutory({
+      month: 4,
+      monthlyBasic: band.basic,
+      monthlyGross: gross,
+      earnedBasic: band.basic,
+      earnedGross: gross,
+      pfEnabled: profile?.pfEnabled ?? true,
+      pfCapAtCeiling: true,
+      ptState: resolvePtState(profile?.state, process.env.PAYROLL_PT_STATE ?? 'KA'),
+      gender: profile?.gender ?? null,
+      paidSoFar: 0,
+      taxDeductedSoFar: 0,
+    });
+    const deductions = statutory.pf + statutory.esi + statutory.professionalTax + statutory.tds;
 
     salaryRows.push({
       employeeId: employee.id,
@@ -735,12 +761,13 @@ export async function runSeed(): Promise<void> {
       medicalAllowance: band.medical,
       otherAllowance: band.other,
       grossSalary: gross,
-      pf: band.pf,
-      esi: band.esi,
-      professionalTax: band.professionalTax,
-      tds: 0,
+      pf: statutory.pf,
+      esi: statutory.esi,
+      professionalTax: statutory.professionalTax,
+      tds: statutory.tds,
       otherDeduction: 0,
       netSalary: gross - deductions,
+      autoStatutory: true,
       isActive: true,
       createdById: employee.userId,
     });

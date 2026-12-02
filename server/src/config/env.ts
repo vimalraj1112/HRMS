@@ -81,6 +81,10 @@ const envSchema = z
     LATE_GRACE_MINUTES: z.coerce.number().int().min(0).max(240).default(15),
     HALF_DAY_MINUTES: z.coerce.number().int().min(0).max(720).default(240),
 
+    /** Statutory payroll: PT state used when an employee has no address state, and the PF wage ceiling rule. */
+    PAYROLL_PT_STATE: z.enum(['KA', 'MH', 'TS', 'AP', 'WB', 'GJ', 'NONE']).default('KA'),
+    PAYROLL_PF_CAP_AT_CEILING: booleanish.default(true),
+
     SMTP_HOST: z.string().optional().default(''),
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_SECURE: booleanish.default(false),

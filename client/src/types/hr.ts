@@ -93,6 +93,7 @@ export interface EmployeeDetail extends EmployeeSummary {
   pfNumber: string | null;
   uan: string | null;
   payMode: string | null;
+  pfEnabled: boolean;
   createdAt: string;
   updatedAt: string;
   directReports: DirectReportRef[];
@@ -178,6 +179,7 @@ export interface EmployeePayload {
   pfNumber?: string;
   uan?: string;
   payMode?: string;
+  pfEnabled?: boolean | string;
   profilePhotoUrl?: string;
 }
 
