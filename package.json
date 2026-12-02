@@ -24,6 +24,7 @@
     "db:migrate": "npm run prisma:migrate --workspace server",
     "db:deploy": "npm run prisma:deploy --workspace server",
     "db:seed": "npm run db:seed --workspace server",
+    "db:bootstrap": "npm run db:bootstrap --workspace server",
     "db:reset": "npm run prisma:reset --workspace server",
     "db:studio": "npm run prisma:studio --workspace server",
     "setup": "npm install && npm run db:generate && npm run db:migrate && npm run db:seed"
