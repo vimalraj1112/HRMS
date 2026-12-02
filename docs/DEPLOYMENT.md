@@ -17,7 +17,14 @@ Port 2100 is free on the current VPS. The ports already taken there are 2000, 30
 2. **Create the settings file.** Copy `.env.production.example`, fill it in, and generate each secret with `openssl rand -base64 48`.
    - `APP_PUBLIC_URL`: the address people will open, for example `http://<server-ip>:2100` or `https://hrms.yourdomain.com`.
    - `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`: **your Super Admin Gmail address and a strong password.** This is the only account created. There is no demo data.
-3. **Store the settings file in Jenkins.** Go to *Manage Jenkins → Credentials → Add → Secret file* and upload the file with the ID **`superlink-hrms-env`**.
+3. **Put the settings file on the server** at `/opt/superlink-hrms/.env`, readable only by Jenkins:
+   ```bash
+   sudo mkdir -p /opt/superlink-hrms
+   sudo mv superlink-hrms.env /opt/superlink-hrms/.env
+   sudo chown jenkins:jenkins /opt/superlink-hrms/.env
+   sudo chmod 600 /opt/superlink-hrms/.env
+   ```
+   No Jenkins credentials are needed. A different path can be given in the job's `ENV_FILE` parameter.
 4. **Create the Jenkins job.** Choose *New Item → Pipeline*. Under *Pipeline script from SCM*, set Git to `https://github.com/vimalraj1112/HRMS.git`, the branch to `main` and the script path to `Jenkinsfile`. If the repository is private, add your GitHub credentials.
 5. **Run *Build*.** Leave **RUN_SEED unticked.** It only loads the demo company.
 

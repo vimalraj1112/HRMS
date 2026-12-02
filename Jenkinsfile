@@ -1,8 +1,8 @@
 // SuperLink HRMS: build and deploy with Docker Compose on the Jenkins host.
 //
-// Needs: Docker + the compose plugin on the agent, and a "Secret file"
-// credential `superlink-hrms-env` holding the production .env
-// (template: .env.production.example).
+// Needs: Docker + the compose plugin on the agent, and the production settings
+// file on the server at ENV_FILE (default /opt/superlink-hrms/.env, readable by
+// the jenkins user; template: .env.production.example). No Jenkins credentials.
 pipeline {
   agent any
 
@@ -13,6 +13,11 @@ pipeline {
   }
 
   parameters {
+    string(
+      name: 'ENV_FILE',
+      defaultValue: '/opt/superlink-hrms/.env',
+      description: 'Path on the server to the production settings file.'
+    )
     booleanParam(
       name: 'RUN_SEED',
       defaultValue: false,
@@ -33,13 +38,15 @@ pipeline {
 
     stage('Configure') {
       steps {
-        withCredentials([file(credentialsId: 'superlink-hrms-env', variable: 'ENV_FILE')]) {
-          sh '''
-            cp "$ENV_FILE" .env
-            chmod 600 .env
-            docker compose config --quiet
-          '''
-        }
+        sh '''
+          if [ ! -r "$ENV_FILE" ]; then
+            echo "Settings file $ENV_FILE is missing or not readable by $(whoami). See docs/DEPLOYMENT.md."
+            exit 1
+          fi
+          cp "$ENV_FILE" .env
+          chmod 600 .env
+          docker compose config --quiet
+        '''
       }
     }
 
