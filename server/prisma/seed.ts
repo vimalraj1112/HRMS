@@ -426,6 +426,11 @@ const EMPLOYEES: SeedEmployee[] = [
 ];
 
 export async function runSeed(): Promise<void> {
+  // Demo data is opt-in, and never with the public demo passwords in production.
+  const passwords = [SUPER_ADMIN_PASSWORD, HR_ADMIN_PASSWORD, DEFAULT_PASSWORD];
+  if (process.env.NODE_ENV === 'production' && passwords.some((value) => value === 'ChangeMe@123')) {
+    throw new Error('Set SEED_* passwords before seeding demo data in production');
+  }
   console.log('Seeding SuperLink HRMS database...');
 
   const departmentMap = new Map<string, string>();

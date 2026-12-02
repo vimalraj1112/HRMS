@@ -31,7 +31,8 @@ const corsOptions: CorsOptions = {
 export function createApp(): Application {
   const app = express();
 
-  app.set('trust proxy', isProduction ? 1 : false);
+  // Number of reverse proxies in front (the web container's nginx, plus any host proxy such as Caddy).
+  app.set('trust proxy', isProduction ? env.TRUST_PROXY_HOPS : false);
   app.disable('x-powered-by');
 
   app.use(

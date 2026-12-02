@@ -1,31 +1,46 @@
+# SuperLink HRMS: production stack (used by the Jenkinsfile).
+#
+# Everything is namespaced "superlink-hrms" so it never collides with other
+# projects on the same host. Only the web container publishes a host port
+# (HRMS_WEB_PORT, default 2100); the API and database stay on the private
+# compose network. Settings come from ./.env (see .env.production.example).
 name: superlink-hrms
 
 x-api-environment: &api-environment
   NODE_ENV: production
   PORT: "4000"
   APP_NAME: SuperLink HRMS
-  API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:8080}
-  # Only used by direct cross origin calls; the bundled client proxies on the same origin.
-  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
-  DATABASE_URL: postgresql://hrms:hrms@db:5432/superlink_hrms?schema=public
-  JWT_SECRET: ${JWT_SECRET:-compose-only-secret-change-me-0123456789abcdef}
-  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-compose-only-refresh-secret-change-me-0123456789}
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL (e.g. https://hrms.example.com)}
+  API_PUBLIC_URL: ${APP_PUBLIC_URL}
+  CORS_ORIGINS: ${APP_PUBLIC_URL}
+  TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+  DATABASE_URL: postgresql://hrms:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/superlink_hrms?schema=public
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (32+ characters)}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET (32+ characters)}
+  SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:?Set SETTINGS_ENCRYPTION_KEY (32+ characters)}
+  ATTENDANCE_TIMEZONE: ${ATTENDANCE_TIMEZONE:-Asia/Kolkata}
+  PAYROLL_PT_STATE: ${PAYROLL_PT_STATE:-KA}
+  PAYROLL_PF_CAP_AT_CEILING: ${PAYROLL_PF_CAP_AT_CEILING:-true}
   STORAGE_DRIVER: local
   STORAGE_LOCAL_PATH: /data/uploads
   LOG_LEVEL: ${LOG_LEVEL:-info}
   LOG_PRETTY: "false"
-  # Production refuses the out of the box demo passwords, so compose ships its own
-  # defaults. Replace every one of them before exposing this stack.
-  SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-ComposeDemo!Admin2026}
-  SEED_HR_ADMIN_PASSWORD: ${SEED_HR_ADMIN_PASSWORD:-ComposeDemo!Admin2026}
-  SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:-ComposeDemo!Employee2026}
+  # The one real Super Admin, created on the first deploy (never changed afterwards).
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?Set BOOTSTRAP_ADMIN_EMAIL (the Super Admin's Gmail)}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD}
+  BOOTSTRAP_ADMIN_FIRST_NAME: ${BOOTSTRAP_ADMIN_FIRST_NAME:-Super}
+  BOOTSTRAP_ADMIN_LAST_NAME: ${BOOTSTRAP_ADMIN_LAST_NAME:-Admin}
+  # Demo data only (RUN_SEED=true). Left at the demo default, the seed refuses to run in production.
+  SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-ChangeMe@123}
+  SEED_HR_ADMIN_PASSWORD: ${SEED_HR_ADMIN_PASSWORD:-ChangeMe@123}
+  SEED_DEFAULT_PASSWORD: ${SEED_DEFAULT_PASSWORD:-ChangeMe@123}
 
 services:
   db:
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: hrms
-      POSTGRES_PASSWORD: hrms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: superlink_hrms
     volumes:
       - db-data:/var/lib/postgresql
@@ -36,14 +51,17 @@ services:
       retries: 12
     restart: unless-stopped
 
-  # One shot: applies pending migrations then seeds reference data (idempotent).
+  # One shot on every deploy: applies pending migrations, makes sure the Super Admin
+  # exists, and adds demo data ONLY when RUN_SEED=true (off by default).
   migrate:
     build:
       context: .
       dockerfile: server/Dockerfile
       target: migrate
-    environment: *api-environment
-    command: ["sh", "-c", "npm run db:deploy && npm run db:seed"]
+    environment:
+      <<: *api-environment
+      RUN_SEED: ${RUN_SEED:-false}
+    command: ["sh", "-c", "npm run db:deploy && npm run db:bootstrap && if [ \"$$RUN_SEED\" = \"true\" ]; then npm run db:seed; fi"]
     depends_on:
       db:
         condition: service_healthy
@@ -56,8 +74,6 @@ services:
     environment: *api-environment
     volumes:
       - uploads:/data/uploads
-    ports:
-      - "${API_PORT:-4001}:4000"
     depends_on:
       db:
         condition: service_healthy
@@ -82,10 +98,15 @@ services:
       context: .
       dockerfile: client/Dockerfile
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${HRMS_BIND_ADDRESS:-0.0.0.0}:${HRMS_WEB_PORT:-2100}:80"
     depends_on:
       server:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
 volumes:

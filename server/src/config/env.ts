@@ -81,6 +81,8 @@ const envSchema = z
 
     /** Public address of the web app, used for links in emails (password reset, notifications). */
     APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+    /** Reverse proxies in front of the API in production: 1 = the bundled nginx, 2 = nginx behind Caddy/host nginx. */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
     /**
      * Key for encrypting secrets stored in the database (SMTP password, Brevo API key).
      * Falls back to a key derived from JWT_SECRET; set it explicitly in production so
@@ -113,14 +115,6 @@ const envSchema = z
       }
     }
 
-    const insecure = [value.SEED_SUPER_ADMIN_PASSWORD, value.SEED_HR_ADMIN_PASSWORD, value.SEED_DEFAULT_PASSWORD];
-    if (insecure.some((entry) => entry === 'ChangeMe@123')) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['SEED_DEFAULT_PASSWORD'],
-        message: 'Seed passwords must be changed before running in production',
-      });
-    }
   });
 
 const parsed = envSchema.safeParse(process.env);
