@@ -28,7 +28,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, regularisation requests, rotating rosters and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays, monthly accrual, pro-rating, probation, comp-off, carry-forward and encashment | Essential | **On par.** Missing: sandwich rule and comp-off expiry |
-| Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), printable and PDF payslips | Essential | **Closer.** Deductions are now calculated by rule. Still missing: bank transfer file, Form 16, PF ECR and ESI returns, reimbursements, arrears and full-and-final settlement |
+| Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), leave encashment, printable and PDF payslips, bank / register / ECR / ESI exports, annual TDS statement | Essential | **On par** for monthly payroll. Still missing: Form 16 PDFs, reimbursements, arrears and full-and-final settlement |
 | Recruitment | Jobs, candidates, interviews with recommendations, offers | Useful | **Fair** as a basic tracker. Missing: careers page, résumé parsing, offer letter templates, e-signature |
 | Performance | Goals, KPIs, quarterly/half-yearly/annual reviews | Useful | **Basic.** Missing: 360° feedback, self-appraisal cycles, rating calibration, pay-revision link |
 | Documents | Upload, verify, download (Aadhaar, PAN, certificates…) | Essential | **On par.** Missing: expiry reminders, generated letters |
@@ -82,7 +82,11 @@ The roadmap is ordered by business value per unit of effort.
    - At year end, unused leave above the carry-forward cap can be encashed. It is paid in the next payroll at basic ÷ 30 per day and shows on the payslip.
    - *Still to do:* the sandwich rule, comp-off expiry within N days, and a choice of encashment formula.
 7. **Onboarding and exit workflows:** checklists covering documents, assets to issue, accounts and induction, plus exit with clearance, asset return and full-and-final settlement.
-8. **Payroll outputs:** bank transfer file (NEFT bulk format), payroll register in Excel, PF ECR file, Form 16 / Form 12BA, salary revision with arrears.
+8. **Payroll outputs.** ✅ *Mostly done.*
+   - Each processed run has an Exports dialog showing who is left out of each file and why.
+   - Files: a NEFT bulk bank file (CSV), a payroll register in Excel with totals, the EPFO ECR 2.0 file and the ESIC monthly contribution file.
+   - An annual TDS statement per financial year supports Form 16 Part B and the 24Q return.
+   - *Still to do:* bank-specific file layouts, Form 16 PDFs, Form 12BA, and salary revisions with arrears.
 9. **Reimbursements and expenses:** claims with receipts, approval, and payout through payroll.
 10. **Letter generation:** offer, appointment, experience and relieving letters from templates with merge fields, downloadable as PDF.
 11. **Org chart:** a visual hierarchy built from reporting managers.
@@ -111,7 +115,7 @@ The roadmap is ordered by business value per unit of effort.
 | Core HR records | ★★★★☆ | Complete and well-structured |
 | Attendance | ★★★★☆ | Clock-in and shifts done; no geo rules or regularisation yet |
 | Leave | ★★★★★ | Workflow plus accrual, comp-off and encashment |
-| Payroll (India) | ★★★☆☆ | Statutory deductions automated; filings and old regime not yet |
+| Payroll (India) | ★★★★☆ | Statutory deductions and filing files automated; old regime and Form 16 PDFs not yet |
 | Recruitment | ★★★☆☆ | Good tracker; no careers page or letters |
 | Performance | ★★★☆☆ | Goals and reviews; no 360° |
 | Security and audit | ★★★★☆ | Strong base; add SSO/2FA |

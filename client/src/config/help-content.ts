@@ -386,6 +386,18 @@ export const HELP_FAQS: HelpFaq[] = [
     ],
   },
   {
+    id: 'payroll-exports',
+    category: 'payroll',
+    question: 'How do I get the bank transfer file, PF ECR and ESI file?',
+    roles: FINANCE,
+    answer: [
+      'Open Payroll Runs and choose Exports on a processed month. The dialog shows the totals and, for each file, how many people it includes and who is left out and why (for example no bank account, an IFSC that looks wrong, PF deducted but no UAN, ESI deducted but no ESI number). Fix those on the employee record and download again.',
+      'Bank transfer file: a CSV of name, account, IFSC and net pay for NEFT bulk upload; people paid by cheque or cash are left out. Payroll register: an Excel sheet with every earning, deduction and employer contribution, with totals. PF ECR: the EPFO ECR 2.0 text file. ESI contribution: the ESIC monthly upload with IP number, days paid and wages.',
+      '"Annual TDS statement" on the same page gives each employee’s salary, tax under the new regime and TDS by month for a financial year: the working for Form 16 Part B and the 24Q return. Form 16 Part A itself comes from TRACES.',
+    ],
+    links: [{ label: 'Payroll Runs', to: '/payroll' }],
+  },
+  {
     id: 'salary-structure',
     category: 'payroll',
     question: 'How do salary structures and revisions work?',

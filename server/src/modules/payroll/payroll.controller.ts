@@ -3,6 +3,7 @@ import { resolveEmployeeScope } from '../../middleware/rbac.middleware';
 import { getRequestMeta } from '../../services/audit.service';
 import { sendCreated, sendPaginated, sendSuccess } from '../../utils/apiResponse';
 import { getParams, getQuery } from '../../utils/request';
+import * as payrollExports from './payroll.exports';
 import * as payrollService from './payroll.service';
 import type { Actor } from '../leave/leave.service';
 import type {
@@ -117,4 +118,26 @@ export async function getPayslipPrintSheetController(req: Request, res: Response
     getRequestMeta(req),
   );
   sendSuccess(res, result, 'Payslip print sheet retrieved');
+}
+
+export async function exportSummaryController(req: Request, res: Response): Promise<void> {
+  const { id } = getParams<{ id: string }>(req);
+  sendSuccess(res, await payrollExports.exportSummary(id), 'Export summary retrieved');
+}
+
+function sendFile(res: Response, file: { body: Buffer; filename: string; contentType?: string }): void {
+  res.setHeader('Content-Type', file.contentType ?? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(file.body);
+}
+
+export async function exportFileController(req: Request, res: Response): Promise<void> {
+  const { id, kind } = getParams<{ id: string; kind: payrollExports.ExportKind }>(req);
+  sendFile(res, await payrollExports.buildExport(id, kind, actorOf(req), getRequestMeta(req)));
+}
+
+export async function tdsStatementController(req: Request, res: Response): Promise<void> {
+  const { financialYear } = getQuery<{ financialYear: number }>(req);
+  sendFile(res, await payrollExports.tdsStatement(financialYear, actorOf(req), getRequestMeta(req)));
 }

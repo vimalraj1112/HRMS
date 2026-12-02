@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IndianRupee, Lock, PlayCircle } from 'lucide-react';
+import { Download, IndianRupee, Lock, PlayCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { DataTable, type Column } from '@/components/data/DataTable';
@@ -19,6 +19,7 @@ import {
   processPayroll,
 } from '@/services/payroll.service';
 import type { PayrollRun, PayrollStatus } from '@/types/payroll';
+import { PayrollExportsDialog, TdsStatementButton } from './PayrollExports';
 
 const MONTHS = [
   'January',
@@ -59,6 +60,7 @@ export function PayrollRunsPage() {
   const [status, setStatus] = useState<PayrollStatus | ''>('');
   const [processingOpen, setProcessingOpen] = useState(false);
   const [locking, setLocking] = useState<PayrollRun | null>(null);
+  const [exporting, setExporting] = useState<PayrollRun | null>(null);
 
   const periods = useMemo(() => processablePeriods(), []);
   const canProcess = can(role, 'payroll:process');
@@ -147,19 +149,22 @@ export function PayrollRunsPage() {
       header: 'Actions',
       headerClassName: 'text-right',
       className: 'text-right',
-      render: (row) =>
-        canLock && row.status === 'PROCESSED' ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Lock ${periodLabel(row)}`}
-            onClick={() => setLocking(row)}
-          >
-            <Lock className="h-4 w-4" />
-          </Button>
-        ) : (
-          <span className="text-xs text-slate-400">{row.lockedAt ? 'Final' : ''}</span>
-        ),
+      render: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          {row.status !== 'DRAFT' ? (
+            <Button variant="ghost" size="sm" leftIcon={<Download className="h-4 w-4" />} onClick={() => setExporting(row)}>
+              Exports
+            </Button>
+          ) : null}
+          {canLock && row.status === 'PROCESSED' ? (
+            <Button variant="ghost" size="icon" aria-label={`Lock ${periodLabel(row)}`} onClick={() => setLocking(row)}>
+              <Lock className="h-4 w-4" />
+            </Button>
+          ) : (
+            <span className="w-9 text-xs text-slate-400">{row.lockedAt ? 'Final' : ''}</span>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -167,16 +172,16 @@ export function PayrollRunsPage() {
     <>
       <PageHeader
         title="Payroll Runs"
-        description="Process a finished month from attendance, then lock it to make payslips final."
+        description="Process a finished month from attendance, lock it to make payslips final, then download the bank, PF and ESI files."
         actions={
-          canProcess ? (
-            <Button
-              leftIcon={<PlayCircle className="h-4 w-4" />}
-              onClick={() => setProcessingOpen(true)}
-            >
-              Process payroll
-            </Button>
-          ) : undefined
+          <>
+            <TdsStatementButton />
+            {canProcess ? (
+              <Button leftIcon={<PlayCircle className="h-4 w-4" />} onClick={() => setProcessingOpen(true)}>
+                Process payroll
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -220,6 +225,8 @@ export function PayrollRunsPage() {
           onSubmit={(period) => process.mutate(period)}
         />
       ) : null}
+
+      {exporting ? <PayrollExportsDialog runId={exporting.id} onClose={() => setExporting(null)} /> : null}
 
       <ConfirmDialog
         open={locking !== null}

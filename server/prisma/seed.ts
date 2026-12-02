@@ -775,7 +775,8 @@ export async function runSeed(): Promise<void> {
 
     salaryRows.push({
       employeeId: employee.id,
-      effectiveFrom: utcDate(new Date(Date.UTC(CURRENT_YEAR, 0, 1))),
+      // From last January, so payroll can be run for any recent month all year round.
+      effectiveFrom: utcDate(new Date(Date.UTC(CURRENT_YEAR - 1, 0, 1))),
       basicSalary: band.basic,
       hra: band.hra,
       transportAllowance: band.transport,

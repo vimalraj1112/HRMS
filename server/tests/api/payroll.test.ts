@@ -130,15 +130,9 @@ describe('/api/v1/payroll', () => {
       select: { effectiveFrom: true },
       orderBy: { effectiveFrom: 'desc' },
     });
-    const effectiveFrom = toDateInputValue(
-      new Date(
-        Date.UTC(
-          (latestExisting?.effectiveFrom ?? new Date(Date.UTC(period.year - 1, 0, 1))).getUTCFullYear() + 1,
-          0,
-          1,
-        ),
-      ),
-    );
+    // Always in a future year, so the month this file processes keeps the seeded (statutory) structure.
+    const latestYear = (latestExisting?.effectiveFrom ?? new Date(Date.UTC(period.year - 1, 0, 1))).getUTCFullYear();
+    const effectiveFrom = toDateInputValue(new Date(Date.UTC(Math.max(latestYear, new Date().getUTCFullYear()) + 1, 0, 1)));
 
     const created = await request(app)
       .post('/api/v1/payroll/salary-structures')

@@ -1,10 +1,14 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { PERMISSIONS } from '../../config/rbac';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requirePermission } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate.middleware';
 import {
   createSalaryStructureController,
+  exportFileController,
+  exportSummaryController,
+  tdsStatementController,
   deleteSalaryStructureController,
   getPayslipController,
   getPayslipPrintController,
@@ -31,6 +35,9 @@ import {
 } from './payroll.validator';
 
 export const payrollRouter = Router();
+
+const exportParams = z.object({ id: z.string().uuid(), kind: z.enum(['bank', 'register', 'ecr', 'esi']) });
+const tdsQuery = z.object({ financialYear: z.coerce.number().int().min(2000).max(2100) });
 
 payrollRouter.use(authenticate);
 
@@ -119,3 +126,8 @@ payrollRouter.get(
   validate({ params: payrollIdParamSchema }),
   getPayslipController,
 );
+
+// ── Exports (bank file, register, PF ECR, ESI, annual TDS) ─────────
+payrollRouter.get('/runs/:id/exports', requirePermission(PERMISSIONS.PAYROLL_READ), validate({ params: payrollIdParamSchema }), exportSummaryController);
+payrollRouter.get('/runs/:id/exports/:kind', requirePermission(PERMISSIONS.PAYROLL_READ), validate({ params: exportParams }), exportFileController);
+payrollRouter.get('/tds-statement', requirePermission(PERMISSIONS.PAYROLL_READ), validate({ query: tdsQuery }), tdsStatementController);
