@@ -154,6 +154,19 @@ export const HELP_FAQS: HelpFaq[] = [
     links: [{ label: 'Forgot password', to: '/forgot-password' }],
   },
   {
+    id: 'onboarding-exit',
+    category: 'admin',
+    question: 'How do onboarding and exit checklists work?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER', 'FINANCE'],
+    answer: [
+      'Onboarding starts automatically when a new employee is added (by hand or import): the steps from the onboarding template are created with due dates counted from the joining day. HR can also start it for someone added earlier.',
+      'For a leaver, HR chooses Management → Onboarding & exit → Start exit and enters the last working day. The employee is put on notice, the exit steps are created, and a "Return …" step is added for every asset they hold; ticking it checks the asset back in.',
+      'Each step belongs to HR, IT / Admin, the manager, Finance or the employee, and only they (or HR) can tick it. "My tasks" lists everything waiting for you, and the dashboard shows it too. The last step completes the checklist.',
+      'Exits show a settlement estimate for HR and Finance (final-month salary pro-rated by days plus encashable leave). If a resignation is withdrawn, cancel the exit and the employee becomes active again. HR edits the standard steps under Templates.',
+    ],
+    links: [{ label: 'Onboarding & exit', to: '/checklists' }],
+  },
+  {
     id: 'bulk-import',
     category: 'admin',
     question: 'How do I import employees, leave balances, attendance or salaries from a spreadsheet?',

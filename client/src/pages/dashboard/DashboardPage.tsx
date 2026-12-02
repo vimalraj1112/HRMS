@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ClockButton } from '@/components/attendance/ClockCard';
+import { ChecklistTasksCard } from '@/components/checklists/ChecklistTasksCard';
 import {
   Banknote,
   Briefcase,
@@ -698,6 +699,8 @@ export function DashboardPage() {
       {header}
 
       <div className="space-y-5">
+        <ChecklistTasksCard />
+
         {/* Row 1: welcome · tiles + trend · department breakdown */}
         <div className="grid gap-5 lg:grid-cols-12">
           <WelcomeCard name={user?.employee?.firstName} attention={attention} className={cn('lg:col-span-3', canSeeReports ? 'lg:row-span-2' : '')} />

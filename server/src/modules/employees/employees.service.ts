@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
+import { autoStartOnboarding } from '../checklists/checklists.service';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import type { EmployeeScope } from '../../middleware/rbac.middleware';
 import type {
@@ -264,6 +265,9 @@ export async function createEmployee(payload: CreateEmployeeBody, actor: Actor, 
     meta,
     newValue: { employeeCode: employee.employeeCode, email: employee.email, status: employee.status },
   });
+
+  // New joiners get the onboarding checklist straight away.
+  await autoStartOnboarding(employee.id, actor);
 
   return employee;
 }

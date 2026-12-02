@@ -81,7 +81,12 @@ The roadmap is ordered by business value per unit of effort.
    - Comp-off is credited automatically for work on holidays and weekly offs, and stays in step with attendance corrections.
    - At year end, unused leave above the carry-forward cap can be encashed. It is paid in the next payroll at basic ÷ 30 per day and shows on the payslip.
    - *Still to do:* the sandwich rule, comp-off expiry within N days, and a choice of encashment formula.
-7. **Onboarding and exit workflows:** checklists covering documents, assets to issue, accounts and induction, plus exit with clearance, asset return and full-and-final settlement.
+7. **Onboarding and exit workflows.** ✅ *Done.*
+   - Editable templates with steps for HR, IT/Admin, the manager, Finance and the employee, each with a due date.
+   - Onboarding starts automatically for every new employee.
+   - An exit puts the employee on notice, adds a return task for each asset they hold (ticking it checks the asset in), and shows a settlement estimate.
+   - "My tasks" and a dashboard card show each person their own steps.
+   - *Still to do:* turning the settlement estimate into a final payslip, and generated letters.
 8. **Payroll outputs.** ✅ *Mostly done.*
    - Each processed run has an Exports dialog showing who is left out of each file and why.
    - Files: a NEFT bulk bank file (CSV), a payroll register in Excel with totals, the EPFO ECR 2.0 file and the ESIC monthly contribution file.

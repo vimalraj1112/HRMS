@@ -474,6 +474,7 @@ model Employee {
   compOffCredits      CompOffCredit[]
   attendanceRequests  AttendanceRequest[] @relation("AttendanceRequestEmployee")
   attendanceApprovals AttendanceRequest[] @relation("AttendanceRequestApprover")
+  checklists          EmployeeChecklist[]
   leaveEncashments    LeaveEncashment[]
   payslips            Payslip[]
   goals               Goal[]              @relation("GoalEmployee")
@@ -1341,4 +1342,105 @@ model AttendanceRequest {
   @@index([approverId, status])
   @@index([status])
   @@map("attendance_requests")
+}
+
+enum ChecklistKind {
+  ONBOARDING
+  EXIT
+}
+
+enum ChecklistStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+/// Who a checklist task is for. IT is handled by HR roles; MANAGER means the employee's manager.
+enum ChecklistOwner {
+  HR
+  IT
+  MANAGER
+  FINANCE
+  EMPLOYEE
+}
+
+enum ChecklistTaskStatus {
+  PENDING
+  DONE
+  SKIPPED
+}
+
+/// The standard list of steps for onboarding or exit. One template per kind.
+model ChecklistTemplate {
+  id        String        @id @default(uuid()) @db.Uuid
+  kind      ChecklistKind @unique
+  name      String        @db.VarChar(120)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  items ChecklistTemplateItem[]
+
+  @@map("checklist_templates")
+}
+
+model ChecklistTemplateItem {
+  id            String         @id @default(uuid()) @db.Uuid
+  templateId    String         @map("template_id") @db.Uuid
+  title         String         @db.VarChar(160)
+  description   String?        @db.VarChar(500)
+  owner         ChecklistOwner
+  /// Days from the joining day (onboarding) or last working day (exit); negative means before.
+  dueOffsetDays Int            @default(0) @map("due_offset_days")
+  sortOrder     Int            @default(0) @map("sort_order")
+
+  template ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, sortOrder])
+  @@map("checklist_template_items")
+}
+
+/// One employee's onboarding or exit, copied from the template when it starts.
+model EmployeeChecklist {
+  id          String          @id @default(uuid()) @db.Uuid
+  employeeId  String          @map("employee_id") @db.Uuid
+  kind        ChecklistKind
+  /// Joining day for onboarding, last working day for exit.
+  startDate   DateTime        @map("start_date") @db.Date
+  reason      String?         @db.VarChar(500)
+  status      ChecklistStatus @default(IN_PROGRESS)
+  createdById String?         @map("created_by_id") @db.Uuid
+  completedAt DateTime?       @map("completed_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  employee Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tasks    ChecklistTask[]
+
+  @@index([employeeId, kind])
+  @@index([kind, status])
+  @@map("employee_checklists")
+}
+
+model ChecklistTask {
+  id                String              @id @default(uuid()) @db.Uuid
+  checklistId       String              @map("checklist_id") @db.Uuid
+  title             String              @db.VarChar(160)
+  description       String?             @db.VarChar(500)
+  owner             ChecklistOwner
+  dueDate           DateTime?           @map("due_date") @db.Date
+  status            ChecklistTaskStatus @default(PENDING)
+  sortOrder         Int                 @default(0) @map("sort_order")
+  /// Set for "return this asset" exit tasks; completing the task checks the asset back in.
+  assetAssignmentId String?             @map("asset_assignment_id") @db.Uuid
+  note              String?             @db.VarChar(500)
+  completedById     String?             @map("completed_by_id") @db.Uuid
+  completedAt       DateTime?           @map("completed_at")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  checklist EmployeeChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+
+  @@index([checklistId, sortOrder])
+  @@index([owner, status])
+  @@map("checklist_tasks")
 }

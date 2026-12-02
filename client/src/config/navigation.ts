@@ -4,6 +4,7 @@ import {
   Briefcase,
   CalendarDays,
   ChartColumn,
+  ClipboardList,
   Clock,
   FileText,
   FileUp,
@@ -135,6 +136,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Reviews', to: '/performance/reviews', roles: PEOPLE_LEADS },
         ],
       },
+      { label: 'Onboarding & exit', to: '/checklists', icon: ClipboardList, roles: [...PEOPLE_LEADS, 'FINANCE'] },
       { label: 'Documents', to: '/documents', icon: FileText, roles: ALL_ROLES },
       {
         label: 'Assets',
