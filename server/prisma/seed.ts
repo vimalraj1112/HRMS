@@ -59,7 +59,23 @@ const DESIGNATIONS = [
   { name: 'HR Intern', code: 'HRI', level: 1 },
 ];
 
-const LEAVE_TYPES = [
+/** Leave policy fields for a seeded type, defaulting to an upfront, non-encashable quota. */
+function policyOf(leaveType: { accrual?: 'UPFRONT' | 'MONTHLY'; encashable?: boolean; maxEncashDays?: number }) {
+  return { accrual: leaveType.accrual ?? 'UPFRONT', encashable: leaveType.encashable ?? false, maxEncashDays: leaveType.maxEncashDays ?? 0 };
+}
+
+const LEAVE_TYPES: Array<{
+  name: string;
+  code: string;
+  annualQuota: number;
+  minDaysNotice: number;
+  description: string;
+  color: string;
+  isPaid?: boolean;
+  accrual?: 'UPFRONT' | 'MONTHLY';
+  encashable?: boolean;
+  maxEncashDays?: number;
+}> = [
   {
     name: 'Casual Leave',
     code: 'CL',
@@ -81,8 +97,11 @@ const LEAVE_TYPES = [
     code: 'EL',
     annualQuota: 15,
     minDaysNotice: 3,
-    description: 'Planned vacation and personal time',
+    description: 'Planned vacation and personal time. Earned monthly; up to 10 unused days are paid out at year end.',
     color: '#10b981',
+    accrual: 'MONTHLY' as const,
+    encashable: true,
+    maxEncashDays: 10,
   },
   {
     name: 'Paid Leave',
@@ -440,6 +459,7 @@ export async function runSeed(): Promise<void> {
         annualQuota: leaveType.annualQuota,
         minDaysNotice: leaveType.minDaysNotice,
         description: leaveType.description,
+        ...policyOf(leaveType),
       },
       create: {
         name: leaveType.name,
@@ -449,6 +469,7 @@ export async function runSeed(): Promise<void> {
         minDaysNotice: leaveType.minDaysNotice,
         isPaid: leaveType.isPaid ?? true,
         color: leaveType.color,
+        ...policyOf(leaveType),
       },
     });
     leaveTypeMap.set(leaveType.code, record.id);

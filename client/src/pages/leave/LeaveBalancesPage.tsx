@@ -79,7 +79,7 @@ export function LeaveBalancesPage() {
     mutationFn: () => rolloverLeaveBalances(currentYear, currentYear + 1),
     onSuccess: (result) => {
       toast.success(
-        `${currentYear + 1} balances ready: ${result.created} created, ${result.kept} kept, ${result.carried.length} carried forward`,
+        `${currentYear + 1} balances ready: ${result.created} created, ${result.kept} kept, ${result.carried.length} carried forward, ${result.encashed.length} to be paid out in the next payroll`,
       );
       setRolling(false);
       invalidate();
@@ -123,7 +123,12 @@ export function LeaveBalancesPage() {
       key: 'available',
       header: 'Available',
       className: 'text-right',
-      render: (row) => <span className="font-medium text-slate-900">{row.available}</span>,
+      render: (row) => (
+        <span>
+          <span className="font-medium text-slate-900">{row.available}</span>
+          {row.leaveType.accrual === 'MONTHLY' ? <span className="block text-xs text-slate-500">{row.earned} of {row.allocated} earned</span> : null}
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -226,7 +231,7 @@ export function LeaveBalancesPage() {
       <ConfirmDialog
         open={rolling}
         title={`Roll ${currentYear} balances into ${currentYear + 1}`}
-        message={`Every active employee gets a ${currentYear + 1} row for each active leave type, with the annual quota and any unused leave carried forward within the leave type limit. Existing grants are kept. This is safe to run more than once.`}
+        message={`Every active employee gets a ${currentYear + 1} balance for each active leave type (pro-rated for anyone joining during the year). Unused ${currentYear} leave carries forward within each type's limit; for encashable types the next part is paid out in the next payroll, and the rest lapses. Existing grants are kept. This is safe to run more than once.`}
         confirmLabel="Roll balances over"
         isLoading={rollover.isPending}
         onCancel={() => setRolling(false)}

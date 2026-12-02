@@ -104,8 +104,32 @@ const leaveTypeFields = {
   isActive: z.boolean().default(true),
 };
 
+/** Leave policy fields. Defaults live on create only, so an update never resets them. */
+const policyFields = {
+  accrual: z.enum(['UPFRONT', 'MONTHLY']),
+  probationMonths: z.coerce.number().int().min(0).max(24),
+  isCompOff: z.boolean(),
+  encashable: z.boolean(),
+  maxEncashDays: nonNegativeNumber,
+};
+
 export const createLeaveTypeSchema = z
-  .object(leaveTypeFields)
+  .object({
+    ...leaveTypeFields,
+    accrual: policyFields.accrual.default('UPFRONT'),
+    probationMonths: policyFields.probationMonths.default(0),
+    isCompOff: policyFields.isCompOff.default(false),
+    encashable: policyFields.encashable.default(false),
+    maxEncashDays: policyFields.maxEncashDays.default(0),
+  })
+  .refine((value) => !value.encashable || value.maxEncashDays > 0, {
+    path: ['maxEncashDays'],
+    message: 'Set an encashment limit greater than zero when encashment is enabled',
+  })
+  .refine((value) => !value.isCompOff || value.accrual === 'UPFRONT', {
+    path: ['accrual'],
+    message: 'Comp-off is earned by working, so it cannot accrue monthly',
+  })
   .refine((value) => !value.allowsCarryForward || value.maxCarryForward > 0, {
     path: ['maxCarryForward'],
     message: 'Set a carry forward limit greater than zero when carry forward is enabled',
@@ -115,7 +139,7 @@ export const createLeaveTypeSchema = z
     message: 'Hour based quotas must be a multiple of 8',
   });
 
-export const updateLeaveTypeSchema = z.object(leaveTypeFields).partial();
+export const updateLeaveTypeSchema = z.object({ ...leaveTypeFields, ...policyFields }).partial();
 
 export type ListLeaveRequestsQuery = z.infer<typeof listLeaveRequestsQuerySchema>;
 export type LeaveBalancesQuery = z.infer<typeof leaveBalancesQuerySchema>;

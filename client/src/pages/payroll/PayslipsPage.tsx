@@ -281,6 +281,8 @@ function PayslipDialog({ payslip: summary, onClose }: { payslip: Payslip; onClos
     ['Transport allowance', payslip.transportAllowance],
     ['Medical allowance', payslip.medicalAllowance],
     ['Other allowance', payslip.otherAllowance],
+    // Only shown in the month a year-end encashment is paid.
+    ...(payslip.leaveEncashment > 0 ? ([['Leave encashment', payslip.leaveEncashment]] as Array<[string, number]>) : []),
   ];
 
   const deductions: Array<[string, number]> = [

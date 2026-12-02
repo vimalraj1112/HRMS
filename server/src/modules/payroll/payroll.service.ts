@@ -10,6 +10,7 @@ import { buildPaginationMeta } from '../../utils/apiResponse';
 import { eachUtcDay, toDateInputValue, toUtcDate } from '../../utils/workdays';
 import { notifyEmployee } from '../notifications/notifications.service';
 import { isWeeklyOff } from '../shifts/shift.rules';
+import { encashmentAmount } from '../leave/leave.policy';
 import { loadShiftResolver, type ShiftResolver } from '../shifts/shifts.service';
 import type { Actor } from '../leave/leave.service';
 import { calculateStatutory, financialYearOf, resolvePtState, type StatutoryResult } from './statutory';
@@ -594,6 +595,24 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
 
   const shiftFor = await loadShiftResolver(employees.map((employee) => employee.id), start, end);
 
+  // Year-end leave encashments are paid by the first run after they were recorded.
+  const thisMonthSlips = await prisma.payslip.findMany({ where: { year, month }, select: { id: true } });
+  const encashments = await prisma.leaveEncashment.findMany({
+    where: {
+      createdAt: { lte: end },
+      OR: [{ payslipId: null }, { payslipId: { in: thisMonthSlips.map((slip) => slip.id) } }],
+    },
+    select: { id: true, employeeId: true, days: true },
+  });
+  const encashmentByEmployee = new Map<string, { ids: string[]; days: number }>();
+  for (const row of encashments) {
+    const entry = encashmentByEmployee.get(row.employeeId) ?? { ids: [], days: 0 };
+    entry.ids.push(row.id);
+    entry.days += toNumber(row.days);
+    encashmentByEmployee.set(row.employeeId, entry);
+  }
+  const encashmentLinks: Array<{ employeeId: string; ids: string[]; perDay: number }> = [];
+
   const structureByEmployee = new Map<string, (typeof salaryRows)[number]>();
   for (const row of salaryRows) {
     if (!structureByEmployee.has(row.employeeId)) structureByEmployee.set(row.employeeId, row);
@@ -617,6 +636,7 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     otherDeduction: number;
     totalDeductions: number;
     netSalary: number;
+    leaveEncashment: number;
     employerPf: number;
     employerEsi: number;
     statutory: Prisma.InputJsonValue | typeof Prisma.JsonNull;
@@ -666,6 +686,12 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
       paidGross - (earned.basicSalary + earned.hra + earned.transportAllowance + earned.medicalAllowance),
     );
 
+    // Leave encashment: taxable pay on top of the month's earnings, outside PF/ESI/PT wages.
+    const encashment = encashmentByEmployee.get(employee.id);
+    const leaveEncashment = encashment ? encashmentAmount(encashment.days, monthly.basicSalary) : 0;
+    if (encashment) encashmentLinks.push({ employeeId: employee.id, ids: encashment.ids, perDay: encashmentAmount(1, monthly.basicSalary) });
+    const totalGross = round2(paidGross + leaveEncashment);
+
     let statutory: StatutoryResult | null = null;
     if (structure.autoStatutory) {
       const history = historyByEmployee.get(employee.id) ?? { paid: 0, tds: 0 };
@@ -678,6 +704,7 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
         earnedGross: paidGross,
         paidSoFar: history.paid,
         taxDeductedSoFar: history.tds,
+        otherTaxableEarnings: leaveEncashment,
       });
     }
 
@@ -687,7 +714,7 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     const otherDeduction = round2(toNumber(structure.otherDeduction));
     // TDS never pushes net pay below zero in a month with heavy loss of pay.
     const tdsDue = statutory ? statutory.tds : round2(toNumber(structure.tds));
-    const tds = round2(Math.min(tdsDue, Math.max(0, paidGross - pf - esi - professionalTax - otherDeduction)));
+    const tds = round2(Math.min(tdsDue, Math.max(0, totalGross - pf - esi - professionalTax - otherDeduction)));
     const totalDeductions = round2(pf + esi + professionalTax + tds + otherDeduction);
 
     drafts.push({
@@ -695,14 +722,15 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
       month,
       year,
       ...earned,
-      grossSalary: paidGross,
+      leaveEncashment,
+      grossSalary: totalGross,
       pf,
       esi,
       professionalTax,
       tds,
       otherDeduction,
       totalDeductions,
-      netSalary: round2(paidGross - totalDeductions),
+      netSalary: round2(totalGross - totalDeductions),
       employerPf: statutory?.employerPf ?? 0,
       employerEsi: statutory?.employerEsi ?? 0,
       statutory: statutory ? (JSON.parse(JSON.stringify(statutory.breakdown)) as Prisma.InputJsonValue) : Prisma.JsonNull,
@@ -756,11 +784,24 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
 
     for (const draft of drafts) {
       const data = { ...draft, payrollRunId: payrollRun.id, generatedById: actor.id };
-      await tx.payslip.upsert({
+      const payslip = await tx.payslip.upsert({
         where: { employeeId_month_year: { employeeId: draft.employeeId, month, year } },
         create: { ...data, status: PayrollStatus.PROCESSED },
         update: { ...data, status: PayrollStatus.PROCESSED, lockedAt: null },
+        select: { id: true },
       });
+
+      // Mark the encashments as paid by this payslip, with what each was worth.
+      const link = encashmentLinks.find((entry) => entry.employeeId === draft.employeeId);
+      if (link) {
+        for (const id of link.ids) {
+          const row = await tx.leaveEncashment.findUniqueOrThrow({ where: { id }, select: { days: true } });
+          await tx.leaveEncashment.update({
+            where: { id },
+            data: { payslipId: payslip.id, paidAt: new Date(), amount: round2(toNumber(row.days) * link.perDay) },
+          });
+        }
+      }
     }
 
     return payrollRun;
@@ -870,6 +911,7 @@ const PAYSLIP_SELECT = {
   otherDeduction: true,
   totalDeductions: true,
   netSalary: true,
+  leaveEncashment: true,
   employerPf: true,
   employerEsi: true,
   statutory: true,
@@ -898,6 +940,7 @@ const PAYSLIP_MONEY_FIELDS = [
   'otherDeduction',
   'totalDeductions',
   'netSalary',
+  'leaveEncashment',
   'employerPf',
   'employerEsi',
 ] as const;

@@ -79,6 +79,8 @@ export interface RolloverResult {
   created: number;
   kept: number;
   carried: Array<{ employeeId: string; leaveTypeId: string; leaveTypeName: string; amount: number }>;
+  /** Unused days paid out (settled by the next payroll run). */
+  encashed: Array<{ employeeId: string; leaveTypeId: string; leaveTypeName: string; days: number }>;
 }
 
 export async function rolloverLeaveBalances(fromYear: number, toYear: number): Promise<RolloverResult> {

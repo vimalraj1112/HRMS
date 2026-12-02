@@ -330,6 +330,8 @@ export interface StatutoryInput {
   /** Salary already paid and TDS already deducted earlier in this financial year. */
   paidSoFar: number;
   taxDeductedSoFar: number;
+  /** One-off taxable pay this month that is not PF/ESI/PT wages, e.g. leave encashment. */
+  otherTaxableEarnings?: number;
 }
 
 export interface StatutoryResult {
@@ -359,7 +361,7 @@ export function calculateStatutory(input: StatutoryInput): StatutoryResult {
   });
   const tds = calculateMonthlyTds({
     month: input.month,
-    earnedGross: input.earnedGross,
+    earnedGross: input.earnedGross + (input.otherTaxableEarnings ?? 0),
     monthlyGross: input.monthlyGross,
     paidSoFar: input.paidSoFar,
     taxDeductedSoFar: input.taxDeductedSoFar,

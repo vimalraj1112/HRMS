@@ -60,6 +60,8 @@ export interface Payslip {
   transportAllowance: number;
   medicalAllowance: number;
   otherAllowance: number;
+  /** Year-end leave encashment paid this month (part of gross). */
+  leaveEncashment: number;
   grossSalary: number;
   pf: number;
   esi: number;

@@ -92,9 +92,17 @@ export interface LeaveType {
   minDaysNotice: number;
   color: string | null;
   isActive: boolean;
+  /** UPFRONT: the whole quota on 1 January. MONTHLY: 1/12 earned at the start of each month. */
+  accrual: LeaveAccrual;
+  probationMonths: number;
+  isCompOff: boolean;
+  encashable: boolean;
+  maxEncashDays: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export type LeaveAccrual = 'UPFRONT' | 'MONTHLY';
 
 export interface LeaveApprovalRef {
   id: string;
@@ -140,8 +148,14 @@ export interface LeaveBalance {
     color: string | null;
     unit: LeaveUnit;
     isActive: boolean;
+    accrual: LeaveAccrual;
+    isCompOff: boolean;
   };
   allocated: number;
+  /** For monthly accrual, the part of the allocation earned so far. */
+  earned: number;
+  /** First day this leave can be used, when the type has a probation period. */
+  usableFrom: string | null;
   used: number;
   pending: number;
   carriedForward: number;
@@ -237,6 +251,11 @@ export interface LeaveTypePayload {
   minDaysNotice: number;
   color?: string;
   isActive: boolean;
+  accrual: LeaveAccrual;
+  probationMonths: number;
+  isCompOff: boolean;
+  encashable: boolean;
+  maxEncashDays: number;
 }
 
 export interface HolidayListQuery extends PageQuery {

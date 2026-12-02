@@ -471,6 +471,8 @@ model Employee {
   documents        EmployeeDocument[]
   salaryStructures SalaryStructure[]
   shiftAssignments ShiftAssignment[]
+  compOffCredits   CompOffCredit[]
+  leaveEncashments LeaveEncashment[]
   payslips         Payslip[]
   goals            Goal[]              @relation("GoalEmployee")
   reviewsReceived  PerformanceReview[] @relation("ReviewEmployee")
@@ -519,9 +521,10 @@ model Attendance {
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 
-  employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  shift    Shift?    @relation(fields: [shiftId], references: [id], onDelete: SetNull)
-  markedBy Employee? @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
+  employee Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shift    Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  compOff  CompOffCredit?
+  markedBy Employee?      @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
 
   @@unique([employeeId, date])
   @@index([date, status])
@@ -532,24 +535,35 @@ model Attendance {
 // ── Leave ────────────────────────────────────────────────────
 
 model LeaveType {
-  id                 String    @id @default(uuid()) @db.Uuid
-  name               String    @unique @db.VarChar(80)
-  code               String    @unique @db.VarChar(20)
-  description        String?   @db.Text
-  unit               LeaveUnit @default(DAYS)
-  annualQuota        Decimal   @default(0) @map("annual_quota") @db.Decimal(6, 2)
-  isPaid             Boolean   @default(true) @map("is_paid")
-  allowsCarryForward Boolean   @default(false) @map("allows_carry_forward")
-  maxCarryForward    Decimal   @default(0) @map("max_carry_forward") @db.Decimal(6, 2)
-  requiresDocument   Boolean   @default(false) @map("requires_document")
-  minDaysNotice      Int       @default(0) @map("min_days_notice")
-  color              String?   @db.VarChar(20)
-  isActive           Boolean   @default(true) @map("is_active")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+  id                 String       @id @default(uuid()) @db.Uuid
+  name               String       @unique @db.VarChar(80)
+  code               String       @unique @db.VarChar(20)
+  description        String?      @db.Text
+  unit               LeaveUnit    @default(DAYS)
+  annualQuota        Decimal      @default(0) @map("annual_quota") @db.Decimal(6, 2)
+  isPaid             Boolean      @default(true) @map("is_paid")
+  allowsCarryForward Boolean      @default(false) @map("allows_carry_forward")
+  maxCarryForward    Decimal      @default(0) @map("max_carry_forward") @db.Decimal(6, 2)
+  requiresDocument   Boolean      @default(false) @map("requires_document")
+  minDaysNotice      Int          @default(0) @map("min_days_notice")
+  /// UPFRONT grants the whole year's quota on 1 January; MONTHLY earns 1/12 at the start of each month.
+  accrual            LeaveAccrual @default(UPFRONT)
+  /// Months after joining before this leave can be used (0 = from day one).
+  probationMonths    Int          @default(0) @map("probation_months")
+  /// Comp-off: earned by working on a holiday or weekly off instead of from a quota.
+  isCompOff          Boolean      @default(false) @map("is_comp_off")
+  /// Unused days above the carry-forward limit are paid out at year end, up to maxEncashDays.
+  encashable         Boolean      @default(false)
+  maxEncashDays      Decimal      @default(0) @map("max_encash_days") @db.Decimal(6, 2)
+  color              String?      @db.VarChar(20)
+  isActive           Boolean      @default(true) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
 
-  balances LeaveBalance[]
-  requests LeaveRequest[]
+  balances    LeaveBalance[]
+  requests    LeaveRequest[]
+  compOffs    CompOffCredit[]
+  encashments LeaveEncashment[]
 
   @@index([isActive])
   @@map("leave_types")
@@ -806,6 +820,8 @@ model Payslip {
   daysPresent        Int           @default(0) @map("days_present")
   daysAbsent         Int           @default(0) @map("days_absent")
   daysPaidLeave      Int           @default(0) @map("days_paid_leave")
+  /// Paid-out leave from the year-end encashment, included in gross.
+  leaveEncashment    Decimal       @default(0) @map("leave_encashment") @db.Decimal(12, 2)
   employerPf         Decimal       @default(0) @map("employer_pf") @db.Decimal(12, 2)
   employerEsi        Decimal       @default(0) @map("employer_esi") @db.Decimal(12, 2)
   /// How the statutory deductions were worked out (wages, rates, tax projection).
@@ -1247,4 +1263,48 @@ model ShiftAssignment {
   @@index([employeeId, effectiveFrom])
   @@index([shiftId])
   @@map("shift_assignments")
+}
+
+enum LeaveAccrual {
+  UPFRONT
+  MONTHLY
+}
+
+/// One comp-off credit per attendance day worked on a holiday or weekly off. Kept in step with corrections.
+model CompOffCredit {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  leaveTypeId  String   @map("leave_type_id") @db.Uuid
+  attendanceId String   @unique @map("attendance_id") @db.Uuid
+  workDate     DateTime @map("work_date") @db.Date
+  days         Decimal  @db.Decimal(4, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType  LeaveType  @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId, workDate])
+  @@map("comp_off_credits")
+}
+
+/// Leave paid out at year end. Settled by the next payroll run, which records the amount and payslip.
+model LeaveEncashment {
+  id          String    @id @default(uuid()) @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  leaveTypeId String    @map("leave_type_id") @db.Uuid
+  year        Int
+  days        Decimal   @db.Decimal(6, 2)
+  amount      Decimal?  @db.Decimal(12, 2)
+  payslipId   String?   @map("payslip_id") @db.Uuid
+  paidAt      DateTime? @map("paid_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, leaveTypeId, year])
+  @@index([payslipId])
+  @@map("leave_encashments")
 }

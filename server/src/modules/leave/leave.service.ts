@@ -7,6 +7,7 @@ import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { notifyEmployee } from '../notifications/notifications.service';
 import { isWeeklyOff } from '../shifts/shift.rules';
+import { earnedSoFar, probationEndsOn, proratedQuota, yearEndSplit, type Accrual } from './leave.policy';
 import { loadShiftResolver } from '../shifts/shifts.service';
 import {
   differenceInDays,
@@ -98,12 +99,57 @@ async function holidaySetBetween(start: Date, end: Date): Promise<Set<string>> {
   return new Set(holidays.map((holiday) => toDateInputValue(holiday.date)));
 }
 
-async function ensureBalance(employeeId: string, leaveTypeId: string, year: number, quota: Prisma.Decimal) {
+interface PolicyLeaveType {
+  id: string;
+  annualQuota: Prisma.Decimal;
+  isCompOff: boolean;
+}
+
+/** The opening allocation for a year: the quota pro-rated for joiners; comp-off starts empty. */
+function openingAllocation(leaveType: PolicyLeaveType, year: number, joiningDate: Date): number {
+  return leaveType.isCompOff ? 0 : proratedQuota(toNumber(leaveType.annualQuota), year, joiningDate);
+}
+
+export async function ensureBalance(employeeId: string, leaveType: PolicyLeaveType, year: number, joiningDate: Date) {
   return prisma.leaveBalance.upsert({
-    where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
-    create: { employeeId, leaveTypeId, year, allocated: quota },
+    where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: leaveType.id, year } },
+    create: { employeeId, leaveTypeId: leaveType.id, year, allocated: openingAllocation(leaveType, year, joiningDate) },
     update: {},
   });
+}
+
+/**
+ * Creates any missing balances for an employee's year, so people added after
+ * the yearly rollover (new joiners, imports) always have a balance to use.
+ */
+export async function ensureYearBalances(employeeId: string, year: number): Promise<void> {
+  const [employee, leaveTypes, existing] = await Promise.all([
+    prisma.employee.findUnique({ where: { id: employeeId }, select: { joiningDate: true, status: true } }),
+    prisma.leaveType.findMany({ where: { isActive: true }, select: { id: true, annualQuota: true, isCompOff: true } }),
+    prisma.leaveBalance.findMany({ where: { employeeId, year }, select: { leaveTypeId: true } }),
+  ]);
+  if (!employee || employee.status === 'TERMINATED') return;
+  const have = new Set(existing.map((row) => row.leaveTypeId));
+  const missing = leaveTypes.filter((type) => !have.has(type.id));
+  if (missing.length === 0) return;
+  await prisma.leaveBalance.createMany({
+    data: missing.map((type) => ({ employeeId, leaveTypeId: type.id, year, allocated: openingAllocation(type, year, employee.joiningDate) })),
+    skipDuplicates: true,
+  });
+}
+
+/** Days usable by `asOf`: monthly types only count what has been earned so far. */
+function usableDays(
+  balance: { allocated: Prisma.Decimal; used: Prisma.Decimal; pending: Prisma.Decimal; carriedForward: Prisma.Decimal; year: number },
+  leaveType: { accrual: Accrual },
+  joiningDate: Date,
+  asOf: Date,
+): { earned: number; available: number } {
+  const earned = earnedSoFar({ allocated: toNumber(balance.allocated), accrual: leaveType.accrual, year: balance.year, joiningDate, asOf });
+  return {
+    earned,
+    available: earned + toNumber(balance.carriedForward) - toNumber(balance.used) - toNumber(balance.pending),
+  };
 }
 
 function availableDays(balance: {
@@ -119,6 +165,9 @@ function availableDays(balance: {
 
 export async function listBalances(query: { year?: string }, employeeId: string) {
   const year = query.year ? Number(query.year) : todayUtc().getUTCFullYear();
+  await ensureYearBalances(employeeId, year);
+  const employee = await prisma.employee.findUnique({ where: { id: employeeId }, select: { joiningDate: true } });
+  const joiningDate = employee?.joiningDate ?? new Date(0);
   const balances = await prisma.leaveBalance.findMany({
     where: { employeeId, year },
     select: {
@@ -128,11 +177,14 @@ export async function listBalances(query: { year?: string }, employeeId: string)
       used: true,
       pending: true,
       carriedForward: true,
-      leaveType: { select: { id: true, name: true, code: true, color: true, unit: true, isActive: true, annualQuota: true } },
+      leaveType: {
+        select: { id: true, name: true, code: true, color: true, unit: true, isActive: true, annualQuota: true, accrual: true, isCompOff: true, probationMonths: true },
+      },
     },
     orderBy: { leaveType: { name: 'asc' } },
   });
 
+  const today = todayUtc();
   return balances.map((balance) => ({
     id: balance.id,
     year: balance.year,
@@ -143,14 +195,18 @@ export async function listBalances(query: { year?: string }, employeeId: string)
       color: balance.leaveType.color,
       unit: balance.leaveType.unit,
       isActive: balance.leaveType.isActive,
+      accrual: balance.leaveType.accrual,
+      isCompOff: balance.leaveType.isCompOff,
     },
     allocated: toNumber(balance.allocated),
+    /** For monthly accrual, how much of the allocation has been earned so far. */
+    earned: usableDays(balance, balance.leaveType, joiningDate, today).earned,
+    usableFrom: probationEndsOn(joiningDate, balance.leaveType.probationMonths)?.toISOString().slice(0, 10) ?? null,
     used: toNumber(balance.used),
     pending: toNumber(balance.pending),
     carriedForward: toNumber(balance.carriedForward),
     annualQuota: toNumber(balance.leaveType.annualQuota),
-    available:
-      toNumber(balance.allocated) + toNumber(balance.carriedForward) - toNumber(balance.used) - toNumber(balance.pending),
+    available: usableDays(balance, balance.leaveType, joiningDate, today).available,
   }));
 }
 
@@ -165,21 +221,6 @@ export async function listEmployeeBalances(employeeId: string, query: { year?: s
     year: items[0]?.year ?? (query.year ? Number(query.year) : todayUtc().getUTCFullYear()),
     items,
   };
-}
-
-/**
- * Carry forward is capped by the leave type and only granted when the type allows it.
- * Expired entitlements are intentionally dropped so they do not accumulate year after year.
- */
-export function carryForwardAmount(balance: {
-  allocated: Prisma.Decimal;
-  used: Prisma.Decimal;
-  pending: Prisma.Decimal;
-  carriedForward: Prisma.Decimal;
-}, leaveType: { allowsCarryForward: boolean; maxCarryForward: Prisma.Decimal }): number {
-  if (!leaveType.allowsCarryForward) return 0;
-  const remaining = Math.max(0, availableDays(balance));
-  return Math.min(remaining, toNumber(leaveType.maxCarryForward));
 }
 
 /**
@@ -335,11 +376,15 @@ export async function rolloverBalances(fromYear: number, toYear: number) {
         leaveType: { select: { id: true, name: true, annualQuota: true, allowsCarryForward: true, maxCarryForward: true } },
       },
     }),
-    prisma.leaveType.findMany({ where: { isActive: true }, select: { id: true, name: true, annualQuota: true, allowsCarryForward: true, maxCarryForward: true } }),
-    prisma.employee.findMany({ where: { status: { not: 'TERMINATED' } }, select: { id: true } }),
+    prisma.leaveType.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, annualQuota: true, allowsCarryForward: true, maxCarryForward: true, isCompOff: true, encashable: true, maxEncashDays: true },
+    }),
+    prisma.employee.findMany({ where: { status: { not: 'TERMINATED' } }, select: { id: true, joiningDate: true } }),
   ]);
 
   const carried: Array<{ employeeId: string; leaveTypeId: string; leaveTypeName: string; amount: number }> = [];
+  const encashed: Array<{ employeeId: string; leaveTypeId: string; leaveTypeName: string; days: number }> = [];
   let created = 0;
   let kept = 0;
 
@@ -349,7 +394,25 @@ export async function rolloverBalances(fromYear: number, toYear: number) {
         (item) => item.employeeId === employee.id && item.leaveType.id === leaveType.id,
       );
 
-      const carriedForward = source ? carryForwardAmount(source, leaveType) : 0;
+      const split = source
+        ? yearEndSplit({
+            remaining: availableDays(source),
+            allowsCarryForward: leaveType.allowsCarryForward,
+            maxCarryForward: toNumber(leaveType.maxCarryForward),
+            encashable: leaveType.encashable,
+            maxEncashDays: toNumber(leaveType.maxEncashDays),
+          })
+        : { carried: 0, encashed: 0 };
+      const carriedForward = split.carried;
+      if (split.encashed > 0) {
+        // Recorded once per year; the next payroll run pays it.
+        await prisma.leaveEncashment.upsert({
+          where: { employeeId_leaveTypeId_year: { employeeId: employee.id, leaveTypeId: leaveType.id, year: fromYear } },
+          create: { employeeId: employee.id, leaveTypeId: leaveType.id, year: fromYear, days: split.encashed },
+          update: {},
+        });
+        encashed.push({ employeeId: employee.id, leaveTypeId: leaveType.id, leaveTypeName: leaveType.name, days: split.encashed });
+      }
       if (carriedForward > 0) {
         carried.push({ employeeId: employee.id, leaveTypeId: leaveType.id, leaveTypeName: leaveType.name, amount: carriedForward });
       }
@@ -358,7 +421,7 @@ export async function rolloverBalances(fromYear: number, toYear: number) {
         employeeId: employee.id,
         leaveTypeId: leaveType.id,
         year: toYear,
-        quota: leaveType.annualQuota,
+        quota: new Prisma.Decimal(openingAllocation(leaveType, toYear, employee.joiningDate)),
         carriedForward,
       });
       if (result === 'created') created += 1;
@@ -366,7 +429,7 @@ export async function rolloverBalances(fromYear: number, toYear: number) {
     }
   }
 
-  return { fromYear, toYear, employees: employees.length, leaveTypes: leaveTypes.length, created, kept, carried };
+  return { fromYear, toYear, employees: employees.length, leaveTypes: leaveTypes.length, created, kept, carried, encashed };
 }
 
 function rangeFilter(from?: string, to?: string): Prisma.LeaveRequestWhereInput {
@@ -508,7 +571,7 @@ export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: Reque
 
   const employee = await prisma.employee.findUnique({
     where: { id: actor.employeeId },
-    select: { id: true, employeeCode: true, firstName: true, lastName: true, managerId: true, status: true },
+    select: { id: true, employeeCode: true, firstName: true, lastName: true, managerId: true, status: true, joiningDate: true },
   });
 
   if (!employee) throw ApiError.notFound('Employee record not found');
@@ -519,6 +582,13 @@ export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: Reque
   const leaveType = await prisma.leaveType.findUnique({ where: { id: body.leaveTypeId } });
   if (!leaveType) throw ApiError.notFound('Leave type not found');
   if (!leaveType.isActive) throw ApiError.unprocessable('This leave type is no longer available');
+
+  const probationEnd = probationEndsOn(employee.joiningDate, leaveType.probationMonths);
+  if (probationEnd && toUtcDate(body.startDate) < probationEnd) {
+    throw ApiError.unprocessable(
+      `${leaveType.name} can be taken from ${toDateInputValue(probationEnd)}, after your first ${leaveType.probationMonths} month(s)`,
+    );
+  }
 
   const startDate = toUtcDate(body.startDate);
   const endDate = toUtcDate(body.endDate);
@@ -558,14 +628,16 @@ export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: Reque
   }
 
   const year = startDate.getUTCFullYear();
-  const balance = await ensureBalance(employee.id, leaveType.id, year, leaveType.annualQuota);
+  const balance = await ensureBalance(employee.id, leaveType, year, employee.joiningDate);
   const quota = toNumber(leaveType.annualQuota);
 
-  if (quota > 0) {
-    const available = availableDays(balance);
+  // A zero quota means unlimited (e.g. unpaid leave) — except comp-off, which is only what was earned.
+  if (quota > 0 || leaveType.isCompOff) {
+    // Monthly leave counts what will have been earned by the month the leave starts.
+    const { available } = usableDays(balance, leaveType, employee.joiningDate, startDate);
     if (totalDays > available) {
       throw ApiError.unprocessable(
-        `Insufficient ${leaveType.name} balance: ${available} day(s) available but ${totalDays} requested`,
+        `Insufficient ${leaveType.name} balance: ${available} day(s) available${leaveType.accrual === 'MONTHLY' ? ' by then (earned monthly)' : ''} but ${totalDays} requested`,
       );
     }
   }
@@ -867,12 +939,22 @@ const LEAVE_TYPE_SELECT = {
   minDaysNotice: true,
   color: true,
   isActive: true,
+  accrual: true,
+  probationMonths: true,
+  isCompOff: true,
+  encashable: true,
+  maxEncashDays: true,
   createdAt: true,
   updatedAt: true,
 } as const;
 
-function serializeLeaveType<T extends { annualQuota: Prisma.Decimal; maxCarryForward: Prisma.Decimal }>(type: T) {
-  return { ...type, annualQuota: toNumber(type.annualQuota), maxCarryForward: toNumber(type.maxCarryForward) };
+function serializeLeaveType<T extends { annualQuota: Prisma.Decimal; maxCarryForward: Prisma.Decimal; maxEncashDays: Prisma.Decimal }>(type: T) {
+  return {
+    ...type,
+    annualQuota: toNumber(type.annualQuota),
+    maxCarryForward: toNumber(type.maxCarryForward),
+    maxEncashDays: toNumber(type.maxEncashDays),
+  };
 }
 
 export async function listLeaveTypes(query: ListLeaveTypesQuery) {
@@ -935,6 +1017,11 @@ export async function createLeaveType(body: CreateLeaveTypeBody, actor: Actor, m
       minDaysNotice: body.minDaysNotice,
       color: body.color ?? null,
       isActive: body.isActive,
+      accrual: body.accrual,
+      probationMonths: body.probationMonths,
+      isCompOff: body.isCompOff,
+      encashable: body.encashable,
+      maxEncashDays: body.maxEncashDays,
     },
     select: LEAVE_TYPE_SELECT,
   });
@@ -942,7 +1029,7 @@ export async function createLeaveType(body: CreateLeaveTypeBody, actor: Actor, m
   const year = todayUtc().getUTCFullYear();
   const employees = await prisma.employee.findMany({
     where: { status: { not: 'TERMINATED' } },
-    select: { id: true },
+    select: { id: true, joiningDate: true },
   });
 
   if (employees.length > 0) {
@@ -951,7 +1038,7 @@ export async function createLeaveType(body: CreateLeaveTypeBody, actor: Actor, m
         employeeId: employee.id,
         leaveTypeId: created.id,
         year,
-        allocated: created.annualQuota,
+        allocated: openingAllocation(created, year, employee.joiningDate),
       })),
       skipDuplicates: true,
     });
@@ -1001,6 +1088,11 @@ export async function updateLeaveType(id: string, body: UpdateLeaveTypeBody, act
       ...(body.minDaysNotice !== undefined ? { minDaysNotice: body.minDaysNotice } : {}),
       ...(body.color !== undefined ? { color: body.color || null } : {}),
       ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
+      ...(body.accrual !== undefined ? { accrual: body.accrual } : {}),
+      ...(body.probationMonths !== undefined ? { probationMonths: body.probationMonths } : {}),
+      ...(body.isCompOff !== undefined ? { isCompOff: body.isCompOff } : {}),
+      ...(body.encashable !== undefined ? { encashable: body.encashable } : {}),
+      ...(body.maxEncashDays !== undefined ? { maxEncashDays: body.maxEncashDays } : {}),
     },
     select: LEAVE_TYPE_SELECT,
   });

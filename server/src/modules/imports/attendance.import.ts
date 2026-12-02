@@ -4,6 +4,7 @@ import { prisma } from '../../config/prisma';
 import { PERMISSIONS } from '../../config/rbac';
 import { combineDateAndTime, addUtcDays, toUtcDate, zonedNow } from '../../utils/workdays';
 import { crossesMidnight, isShortDay, minutesLate, shiftMetrics } from '../shifts/shift.rules';
+import { syncCompOff } from '../leave/comp-off.service';
 import { loadShiftResolver } from '../shifts/shifts.service';
 import type { CommitOutcome, ImportDefinition, RowResult } from './imports.types';
 import { choice, date, text, time } from './sheet';
@@ -171,11 +172,13 @@ export const attendanceImport: ImportDefinition<AttendanceRow> = {
       const { employeeId, exists, notes, date: day, ...fields } = row.data;
       const dateValue = toUtcDate(day);
       try {
-        await prisma.attendance.upsert({
+        const saved = await prisma.attendance.upsert({
           where: { employeeId_date: { employeeId, date: dateValue } },
           create: { employeeId, date: dateValue, ...fields, notes: notes ?? null, source: AttendanceSource.IMPORT },
           update: { ...fields, notes: notes ?? null, source: AttendanceSource.IMPORT, isCorrected: false, correctedById: null, correctedAt: null },
+          select: { id: true },
         });
+        await syncCompOff(saved.id);
         outcomes.push({ row: row.row, status: exists ? 'updated' : 'created' });
       } catch (error) {
         outcomes.push({ row: row.row, status: 'failed', message: error instanceof Error ? error.message : 'Could not save attendance' });

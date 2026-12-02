@@ -205,6 +205,8 @@ function drawPayslip(doc: jsPDF, payslip: PayslipPrint, logo: LogoAsset | null) 
     ['Transport Allowance', payslip.transportAllowance],
     ['Medical Allowance', payslip.medicalAllowance],
     ['Other Allowance', payslip.otherAllowance],
+    // Only shown in the month a year-end encashment is paid.
+    ...(payslip.leaveEncashment > 0 ? ([['Leave Encashment', payslip.leaveEncashment]] as Array<[string, number]>) : []),
   ];
   const deductions: Array<[string, number]> = [
     ['PF', payslip.pf],

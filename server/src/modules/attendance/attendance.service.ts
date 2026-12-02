@@ -19,6 +19,7 @@ import {
   type ShiftRules,
 } from '../shifts/shift.rules';
 import { resolveShift } from '../shifts/shifts.service';
+import { syncCompOff } from '../leave/comp-off.service';
 import {
   addUtcDays,
   combineDateAndTime,
@@ -324,6 +325,7 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
     });
   }
 
+  await syncCompOff(record.id);
   return record;
 }
 
@@ -410,6 +412,7 @@ export async function correctAttendance(id: string, payload: CorrectAttendanceBo
     });
   }
 
+  await syncCompOff(record.id);
   return record;
 }
 
@@ -558,6 +561,7 @@ export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestM
     newValue: { event: 'CLOCK_IN', status: record.status, checkIn: record.checkIn, date: record.date, shift: shift.code },
   });
 
+  await syncCompOff(record.id);
   return record;
 }
 
@@ -613,6 +617,7 @@ export async function clockOut(payload: ClockOutBody, actor: Actor, meta: Reques
     newValue: { event: 'CLOCK_OUT', status: record.status, checkOut: record.checkOut, totalMinutes },
   });
 
+  await syncCompOff(record.id);
   return record;
 }
 

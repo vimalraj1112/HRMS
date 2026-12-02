@@ -27,7 +27,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Employees, departments, designations | Directory, profiles, reporting manager, status, bulk import | Essential | **On par** for basics. Missing: custom fields, org chart |
 | Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, regularisation requests, rotating rosters and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
-| Leave | Types, balances, hours or days, manager → HR approval, holidays | Essential | **Mostly on par.** Missing: accrual and carry-forward rules, comp-off, sandwich rule, leave encashment |
+| Leave | Types, balances, hours or days, manager → HR approval, holidays, monthly accrual, pro-rating, probation, comp-off, carry-forward and encashment | Essential | **On par.** Missing: sandwich rule and comp-off expiry |
 | Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), printable and PDF payslips | Essential | **Closer.** Deductions are now calculated by rule. Still missing: bank transfer file, Form 16, PF ECR and ESI returns, reimbursements, arrears and full-and-final settlement |
 | Recruitment | Jobs, candidates, interviews with recommendations, offers | Useful | **Fair** as a basic tracker. Missing: careers page, résumé parsing, offer letter templates, e-signature |
 | Performance | Goals, KPIs, quarterly/half-yearly/annual reviews | Useful | **Basic.** Missing: 360° feedback, self-appraisal cycles, rating calibration, pay-revision link |
@@ -75,7 +75,12 @@ The roadmap is ordered by business value per unit of effort.
 
 ### Priority 2: expected by most buyers
 
-6. **Leave policy rules:** monthly accrual, carry-forward caps, encashment, comp-off for holiday work, probation restrictions.
+6. **Leave policy rules.** ✅ *Done.*
+   - Each leave type can be granted upfront or earned monthly, with quotas pro-rated for joiners and balances created automatically for anyone without one.
+   - A probation period ("usable after N months") can be set per type.
+   - Comp-off is credited automatically for work on holidays and weekly offs, and stays in step with attendance corrections.
+   - At year end, unused leave above the carry-forward cap can be encashed. It is paid in the next payroll at basic ÷ 30 per day and shows on the payslip.
+   - *Still to do:* the sandwich rule, comp-off expiry within N days, and a choice of encashment formula.
 7. **Onboarding and exit workflows:** checklists covering documents, assets to issue, accounts and induction, plus exit with clearance, asset return and full-and-final settlement.
 8. **Payroll outputs:** bank transfer file (NEFT bulk format), payroll register in Excel, PF ECR file, Form 16 / Form 12BA, salary revision with arrears.
 9. **Reimbursements and expenses:** claims with receipts, approval, and payout through payroll.
@@ -105,7 +110,7 @@ The roadmap is ordered by business value per unit of effort.
 |---|---|---|
 | Core HR records | ★★★★☆ | Complete and well-structured |
 | Attendance | ★★★★☆ | Clock-in and shifts done; no geo rules or regularisation yet |
-| Leave | ★★★★☆ | Good workflow; needs policy rules |
+| Leave | ★★★★★ | Workflow plus accrual, comp-off and encashment |
 | Payroll (India) | ★★★☆☆ | Statutory deductions automated; filings and old regime not yet |
 | Recruitment | ★★★☆☆ | Good tracker; no careers page or letters |
 | Performance | ★★★☆☆ | Goals and reviews; no 360° |

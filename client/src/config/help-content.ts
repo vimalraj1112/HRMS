@@ -306,8 +306,20 @@ export const HELP_FAQS: HelpFaq[] = [
     category: 'leave',
     question: 'How is my available leave balance worked out?',
     answer: [
-      'Available = allocated + carried forward − used − pending.',
+      'Available = earned + carried forward − used − pending.',
+      'Most leave is granted in full on 1 January. Leave marked "earned monthly" (for example Earned Leave) adds 1/12 of the year’s quota at the start of each month, so you can only book what you will have earned by the month the leave starts.',
+      'If you joined during the year, your quota is pro-rated by the months left (joining by the 15th counts that month). Some leave types can only be used after a few months; My Leaves shows the date.',
       'Pending days are reserved as soon as you apply, so you cannot double-book them. Rejecting or cancelling a request releases the reservation.',
+    ],
+    links: [{ label: 'My Leaves', to: '/leaves/my' }],
+  },
+  {
+    id: 'comp-off',
+    category: 'leave',
+    question: 'How do I earn comp-off?',
+    answer: [
+      'Work on a company holiday or one of your weekly offs and comp-off is added automatically once your hours are recorded: a full day for a full shift, half a day for at least your shift’s half-day hours. You get a notification each time.',
+      'Apply for it like any other leave under "Compensatory off". If HR later corrects that day’s attendance, the credit is adjusted to match.',
     ],
     links: [{ label: 'My Leaves', to: '/leaves/my' }],
   },
@@ -323,7 +335,7 @@ export const HELP_FAQS: HelpFaq[] = [
     question: 'What happens to unused leave at year end?',
     roles: HR,
     answer: [
-      'HR runs the rollover from Leave Balances. It creates next year’s balance for every active employee and leave type and carries forward unused days up to each leave type’s carry-forward limit. Running it twice is safe — it never reduces a larger grant that already exists.',
+      'HR runs the rollover from Leave Balances. It creates next year’s balance for every active employee and leave type and carries forward unused days up to each leave type’s carry-forward limit. For encashable types, the next unused days (up to the encashment limit) are paid out in the next payroll run at basic ÷ 30 per day and shown as "Leave encashment" on the payslip; anything beyond both limits lapses. Running it twice is safe — nothing is carried or paid twice.',
       'HR can also grant or correct an individual balance, as long as the new allocation still covers days already used or pending.',
     ],
     links: [{ label: 'Leave Balances', to: '/leaves/balances' }],

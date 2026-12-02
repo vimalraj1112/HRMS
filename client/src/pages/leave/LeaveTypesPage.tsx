@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
 import { toMessage } from '@/lib/api';
 import { createLeaveType, deleteLeaveType, listLeaveTypes, updateLeaveType } from '@/services/leave.service';
-import type { LeaveType, LeaveTypePayload, LeaveUnit } from '@/types/time';
+import type { LeaveAccrual, LeaveType, LeaveTypePayload, LeaveUnit } from '@/types/time';
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(80),
@@ -31,6 +31,11 @@ const schema = z.object({
   allowsCarryForward: z.boolean(),
   requiresDocument: z.boolean(),
   isActive: z.boolean(),
+  accrual: z.enum(['UPFRONT', 'MONTHLY']),
+  probationMonths: z.coerce.number().int('Use whole months').min(0).max(24, 'At most 24 months'),
+  isCompOff: z.boolean(),
+  encashable: z.boolean(),
+  maxEncashDays: z.coerce.number().min(0, 'Cannot be negative'),
   color: z
     .string()
     .trim()
@@ -53,6 +58,11 @@ const emptyValues: FormValues = {
   allowsCarryForward: false,
   requiresDocument: false,
   isActive: true,
+  accrual: 'UPFRONT',
+  probationMonths: 0,
+  isCompOff: false,
+  encashable: false,
+  maxEncashDays: 0,
   color: '#3b82f6',
   description: '',
 };
@@ -90,6 +100,11 @@ export function LeaveTypesPage() {
         allowsCarryForward: values.allowsCarryForward,
         requiresDocument: values.requiresDocument,
         isActive: values.isActive,
+        accrual: values.isCompOff ? 'UPFRONT' : values.accrual,
+        probationMonths: values.probationMonths,
+        isCompOff: values.isCompOff,
+        encashable: values.encashable,
+        maxEncashDays: values.encashable ? values.maxEncashDays : 0,
         ...(values.color ? { color: values.color } : {}),
         ...(values.description ? { description: values.description } : {}),
       };
@@ -149,6 +164,10 @@ export function LeaveTypesPage() {
           {row.isPaid ? <Badge tone="success">Paid</Badge> : <Badge>Unpaid</Badge>}
           {row.allowsCarryForward ? <Badge tone="info">Carry forward</Badge> : null}
           {row.requiresDocument ? <Badge tone="warning">Document</Badge> : null}
+          {row.accrual === 'MONTHLY' ? <Badge tone="info">Monthly accrual</Badge> : null}
+          {row.probationMonths > 0 ? <Badge>After {row.probationMonths} mo</Badge> : null}
+          {row.isCompOff ? <Badge tone="purple">Comp-off</Badge> : null}
+          {row.encashable ? <Badge tone="success">Encash ≤ {row.maxEncashDays}</Badge> : null}
         </div>
       ),
     },
@@ -302,6 +321,11 @@ function LeaveTypeDialog({
           allowsCarryForward: leaveType.allowsCarryForward,
           requiresDocument: leaveType.requiresDocument,
           isActive: leaveType.isActive,
+          accrual: leaveType.accrual,
+          probationMonths: leaveType.probationMonths,
+          isCompOff: leaveType.isCompOff,
+          encashable: leaveType.encashable,
+          maxEncashDays: leaveType.maxEncashDays,
           color: leaveType.color ?? '',
           description: leaveType.description ?? '',
         }
@@ -423,6 +447,68 @@ function LeaveTypeDialog({
             </label>
           ))}
         </div>
+
+        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Policy</legend>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={values.isCompOff}
+              onChange={(event) => setValues({ ...values, isCompOff: event.target.checked, ...(event.target.checked ? { annualQuota: 0, accrual: 'UPFRONT' } : {}) })}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            />
+            <span>
+              Comp-off
+              <span className="block text-xs text-slate-500">Earned by working on a holiday or weekly off (a full day for a full shift, half for at least the half-day hours) instead of an annual quota.</span>
+            </span>
+          </label>
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="How the quota is granted"
+              value={values.accrual}
+              disabled={values.isCompOff}
+              options={[
+                { value: 'UPFRONT', label: 'All on 1 January' },
+                { value: 'MONTHLY', label: 'Earned monthly (1/12 each month)' },
+              ]}
+              onChange={(event) => setValues({ ...values, accrual: event.target.value as LeaveAccrual })}
+            />
+            <Input
+              label="Usable after (months)"
+              type="number"
+              min={0}
+              max={24}
+              value={values.probationMonths}
+              error={errors.probationMonths}
+              hint="0 = from the joining day"
+              onChange={(event) => setValues({ ...values, probationMonths: Number(event.target.value) })}
+            />
+          </div>
+          <div className="grid grid-cols-2 items-end gap-4">
+            <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={values.encashable}
+                onChange={(event) => setValues({ ...values, encashable: event.target.checked })}
+                className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              Pay out unused days at year end
+            </label>
+            <Input
+              label="Max days paid out"
+              type="number"
+              min={0}
+              step="0.5"
+              disabled={!values.encashable}
+              value={values.maxEncashDays}
+              error={errors.maxEncashDays}
+              onChange={(event) => setValues({ ...values, maxEncashDays: Number(event.target.value) })}
+            />
+          </div>
+          <p className="text-xs text-slate-500">
+            New joiners get the quota pro-rated by the months left in the year. At year end, unused days first carry forward (up to the limit above), then are paid out (up to this limit) at basic ÷ 30 per day in the next payroll; the rest lapse.
+          </p>
+        </fieldset>
 
         <Textarea
           label="Description"

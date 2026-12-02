@@ -227,11 +227,23 @@ export function MyLeavesPage() {
               <li key={balance.id} className="rounded-lg border border-slate-200 p-3">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-slate-900">{balance.leaveType.name}</p>
-                  <Badge tone={balance.available > 0 ? 'success' : 'danger'}>{balance.available} left</Badge>
+                  {balance.annualQuota === 0 && !balance.leaveType.isCompOff && balance.allocated === 0 ? (
+                    <Badge tone="neutral">No fixed limit</Badge>
+                  ) : (
+                    <Badge tone={balance.available > 0 ? 'success' : 'danger'}>{balance.available} left</Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  Allocated {balance.allocated} · Used {balance.used} · Pending {balance.pending}
+                  {balance.leaveType.isCompOff
+                    ? `Earned ${balance.allocated} by working holidays or weekly offs`
+                    : balance.leaveType.accrual === 'MONTHLY'
+                      ? `Earned ${balance.earned} of ${balance.allocated} so far (monthly)`
+                      : `Allocated ${balance.allocated}`}
+                  {balance.carriedForward > 0 ? ` · Carried in ${balance.carriedForward}` : ''} · Used {balance.used} · Pending {balance.pending}
                 </p>
+                {balance.usableFrom && balance.usableFrom > new Date().toISOString().slice(0, 10) ? (
+                  <p className="mt-1 text-xs text-amber-700">Can be used from {formatDate(balance.usableFrom)}</p>
+                ) : null}
                 <BalanceBar balance={balance} />
               </li>
             ))}
