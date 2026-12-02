@@ -15,6 +15,9 @@ export type TimesheetDayStatus =
 export interface TimesheetDay {
   date: string;
   weekday: string;
+  /** The shift worked that day; its hours set the standard. */
+  shift: { name: string; code: string } | null;
+  isWeeklyOff: boolean;
   standardMinutes: number;
   workedMinutes: number;
   creditedMinutes: number;

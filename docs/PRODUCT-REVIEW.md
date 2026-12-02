@@ -67,7 +67,7 @@ The roadmap is ordered by business value per unit of effort.
    - HR defines shifts (start and end, night shifts, break, grace period, half-day threshold, weekly offs) and assigns people from a date. Assignments are effective-dated, so history is kept.
    - Clock-in marks Late against the person's own shift. Clock-out records Half day and overtime, and night shifts are clocked out the next morning.
    - Payroll and payslips use each person's weekly offs, so six-day weeks are not charged loss of pay.
-   - *Still to do:* rotating rosters, shift swap requests, overtime pay rules, and applying weekly offs to leave-day counting and timesheets.
+   - *Still to do:* rotating rosters, shift swap requests and overtime pay rules. (Leave-day counting and timesheets now follow each person's shift too.)
 5. **Bulk import.** ✅ *Done.*
    - Support → Import data covers employees (with optional accounts and emailed invites), opening leave balances, attendance (for example, biometric exports) and salary structures.
    - Each import has an Excel template, accepts headings under common alternative names, and understands Indian date formats. Every row is checked in a preview before anything is saved, and each import is logged once in the audit trail.

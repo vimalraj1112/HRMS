@@ -4,12 +4,15 @@ import type { EmployeeScope } from '../../middleware/rbac.middleware';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { addUtcDays, eachUtcDay, minutesBetween, toDateInputValue, toUtcDate, todayUtc } from '../../utils/workdays';
+import { expectedWorkMinutes, isWeeklyOff, type ShiftRules } from '../shifts/shift.rules';
+import { loadShiftResolver } from '../shifts/shifts.service';
 import type { WeeklyTimesheetQuery } from './timesheet.validator';
 
-/** Monday to Friday are full days, Saturday is a 5 hour half day, Sunday is a week off. */
-export const WEEKDAY_STANDARD_MINUTES = 8 * 60;
-export const SATURDAY_STANDARD_MINUTES = 5 * 60;
-export const WEEKLY_TARGET_MINUTES = WEEKDAY_STANDARD_MINUTES * 5 + SATURDAY_STANDARD_MINUTES;
+/**
+ * Each day's standard hours come from the employee's shift: the shift's
+ * working hours (length minus break) on working days, nothing on weekly offs.
+ * The weekly target is the sum of those, so it differs by shift.
+ */
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
@@ -18,6 +21,9 @@ export type TimesheetDayKind = AttendanceStatus | 'LEAVE' | 'UNMARKED';
 export interface TimesheetDay {
   date: string;
   weekday: string;
+  /** The shift worked that day. */
+  shift: { name: string; code: string } | null;
+  isWeeklyOff: boolean;
   standardMinutes: number;
   workedMinutes: number;
   creditedMinutes: number;
@@ -63,11 +69,8 @@ export interface WeeklyTimesheet {
   totals: TimesheetTotals;
 }
 
-function standardMinutesFor(date: Date): number {
-  const weekday = date.getUTCDay();
-  if (weekday === 0) return 0;
-  if (weekday === 6) return SATURDAY_STANDARD_MINUTES;
-  return WEEKDAY_STANDARD_MINUTES;
+function standardMinutesFor(shift: ShiftRules, date: Date): number {
+  return isWeeklyOff(shift, date) ? 0 : expectedWorkMinutes(shift);
 }
 
 /** Monday 00:00 UTC of the week containing the supplied date. */
@@ -120,17 +123,19 @@ interface AttendanceRow {
 function buildDay(
   date: Date,
   today: Date,
+  shift: ShiftRules,
   attendance: AttendanceRow | undefined,
   holiday: HolidayRow | undefined,
   leave: LeaveRow | undefined,
 ): TimesheetDay {
-  const standardMinutes = standardMinutesFor(date);
-  const isSunday = date.getUTCDay() === 0;
+  const standardMinutes = standardMinutesFor(shift, date);
+  const weeklyOff = isWeeklyOff(shift, date);
   const isFuture = date.getTime() > today.getTime();
 
   const workedMinutes =
     attendance?.totalMinutes ?? minutesBetween(attendance?.checkIn ?? null, attendance?.checkOut ?? null) ?? 0;
-  const overtimeMinutes = isSunday
+  // Any work on a weekly off counts as overtime.
+  const overtimeMinutes = weeklyOff
     ? workedMinutes
     : attendance && ['PRESENT', 'LATE', 'HALF_DAY'].includes(attendance.status)
       ? Math.max(0, workedMinutes - standardMinutes)
@@ -174,13 +179,15 @@ function buildDay(
         creditedMinutes = 0;
         break;
     }
-  } else if (isSunday) {
+  } else if (weeklyOff) {
     status = 'WEEK_OFF';
   }
 
   return {
     date: toDateInputValue(date),
     weekday: WEEKDAY_LABELS[date.getUTCDay()] ?? '',
+    shift: { name: shift.name, code: shift.code },
+    isWeeklyOff: weeklyOff,
     standardMinutes,
     workedMinutes,
     creditedMinutes,
@@ -240,7 +247,8 @@ export async function listWeeklyTimesheets(query: WeeklyTimesheetQuery, scope: E
 
   const employeeIds = employees.map((employee) => employee.id);
 
-  const [attendanceRows, holidayRows, leaveRows] = await Promise.all([
+  const [shiftFor, attendanceRows, holidayRows, leaveRows] = await Promise.all([
+    loadShiftResolver(employeeIds, weekStart, weekEnd),
     prisma.attendance.findMany({
       where: { employeeId: { in: employeeIds }, date: { gte: weekStart, lte: weekEnd } },
       select: {
@@ -303,6 +311,7 @@ export async function listWeeklyTimesheets(query: WeeklyTimesheetQuery, scope: E
       return buildDay(
         date,
         today,
+        shiftFor(employee.id, date),
         attendanceByKey.get(`${employee.id}|${isoDate}`),
         holidayByDate.get(isoDate),
         leave,
@@ -317,12 +326,12 @@ export async function listWeeklyTimesheets(query: WeeklyTimesheetQuery, scope: E
     const creditedMinutes = days.reduce((sum, day) => sum + day.creditedMinutes, 0);
     const workedMinutes = days.reduce((sum, day) => sum + day.workedMinutes, 0);
     const overtimeMinutes = days.reduce((sum, day) => sum + day.overtimeMinutes, 0);
-    const expectedMinutes = Math.max(0, WEEKLY_TARGET_MINUTES - futureStandardMinutes);
+    const expectedMinutes = Math.max(0, standardMinutes - futureStandardMinutes);
     const balanceMinutes = creditedMinutes - expectedMinutes;
 
     const totals: TimesheetTotals = {
       standardMinutes,
-      targetMinutes: WEEKLY_TARGET_MINUTES,
+      targetMinutes: standardMinutes,
       expectedMinutes,
       creditedMinutes,
       workedMinutes,
@@ -346,6 +355,9 @@ export async function listWeeklyTimesheets(query: WeeklyTimesheetQuery, scope: E
     return { employee, days, totals };
   });
 
+  // The week header shows the default shift's target; each row carries its own.
+  const defaultTarget = weekDays.reduce((sum, date) => sum + standardMinutesFor(shiftFor('', date), date), 0);
+
   return {
     week: {
       start: toDateInputValue(weekStart),
@@ -353,8 +365,8 @@ export async function listWeeklyTimesheets(query: WeeklyTimesheetQuery, scope: E
       startDate: toDateInputValue(weekStart),
       endDate: toDateInputValue(weekEnd),
       isCurrentWeek: weekStart.getTime() === startOfWeekUtc(today).getTime(),
-      targetMinutes: WEEKLY_TARGET_MINUTES,
-      standardMinutes: WEEKLY_TARGET_MINUTES,
+      targetMinutes: defaultTarget,
+      standardMinutes: defaultTarget,
     },
     items,
     meta: buildPaginationMeta(page, limit, total),

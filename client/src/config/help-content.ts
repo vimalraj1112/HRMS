@@ -249,7 +249,7 @@ export const HELP_FAQS: HelpFaq[] = [
     category: 'attendance',
     question: 'How is my weekly timesheet calculated?',
     answer: [
-      'Timesheets run Monday to Sunday and are built from attendance — there is nothing to fill in separately. The standard week is 45 hours: 8 hours Monday to Friday and 5 hours on Saturday.',
+      'Timesheets run Monday to Sunday and are built from attendance — there is nothing to fill in separately. Your standard hours and weekly offs come from your shift: on the General shift that is 8 hours Monday to Friday with Saturday and Sunday off (40 hours a week). Work on a weekly off counts as overtime.',
       'Hours come from check-in and check-out times. Approved leave and holidays are credited automatically. Days with no attendance show as unmarked.',
       'Managers, HR and Finance can view and print timesheets for the people they are responsible for.',
     ],

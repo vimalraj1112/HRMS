@@ -87,6 +87,14 @@ function DayStatus({ day }: { day: TimesheetDay }) {
   return <StatusBadge status={day.status} />;
 }
 
+/** "General shift · Sat, Sun off" for the week, or "Mixed shifts" if it changed mid-week. */
+function shiftSummary(days: TimesheetDay[]): string {
+  const names = [...new Set(days.map((day) => day.shift?.name).filter(Boolean))];
+  const offs = days.filter((day) => day.isWeeklyOff).map((day) => day.weekday);
+  const name = names.length === 1 ? names[0] : names.length > 1 ? 'Mixed shifts' : 'Shift';
+  return `${name} · ${offs.length > 0 ? `${offs.join(', ')} off` : 'no weekly off'}`;
+}
+
 export function TimesheetsPage({ mode }: { mode: 'my' | 'all' }) {
   const role = useAuthStore((state) => state.user?.role);
   const [weekOf, setWeekOf] = useState(todayIso());
@@ -137,7 +145,7 @@ export function TimesheetsPage({ mode }: { mode: 'my' | 'all' }) {
     <>
       <PageHeader
         title={mode === 'my' ? 'My Timesheet' : 'Timesheets'}
-        description="Monday to Sunday. Monday–Friday 8 hours, Saturday 5 hours, 45 hours a week. Hours come from attendance check-in/check-out; leave and holidays are credited automatically."
+        description="Monday to Sunday. Each person's standard hours and weekly offs come from their shift. Hours come from clock-in/out; leave and holidays are credited automatically."
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <Button variant="secondary" size="icon" aria-label="Previous week" onClick={() => shiftWeek(-7)}>
@@ -271,7 +279,7 @@ function TimesheetCard({ sheet, weekStart }: { sheet: WeeklyTimesheet; weekStart
         </div>
         <div className="text-right">
           <p className="text-sm font-semibold text-slate-900">{weekLabel(weekStart)}</p>
-          <p className="text-xs text-slate-500">Mon–Fri 8h · Sat 5h · Target {hours(totals.targetMinutes)}</p>
+          <p className="text-xs text-slate-500">{shiftSummary(days)} · Target {hours(totals.targetMinutes)}</p>
         </div>
       </div>
 
@@ -297,7 +305,7 @@ function TimesheetCard({ sheet, weekStart }: { sheet: WeeklyTimesheet; weekStart
           label="Overtime"
           value={hours(totals.overtimeMinutes)}
           tone={totals.overtimeMinutes > 0 ? 'text-brand-700' : 'text-slate-900'}
-          hint="Above standard / Sunday"
+          hint="Above standard or on a weekly off"
         />
         <Metric
           label="Attendance"
@@ -324,13 +332,13 @@ function TimesheetCard({ sheet, weekStart }: { sheet: WeeklyTimesheet; weekStart
           </thead>
           <tbody>
             {days.map((day) => {
-              const isSunday = day.weekday === 'Sun';
+              const isOff = day.isWeeklyOff;
               return (
                 <tr
                   key={day.date}
                   className={[
                     'border-b border-slate-100 align-top',
-                    isSunday ? 'bg-slate-50/80 text-slate-400' : '',
+                    isOff ? 'bg-slate-50/80 text-slate-400' : '',
                     day.isHoliday ? 'bg-brand-50/40' : '',
                     day.isFuture ? 'text-slate-400' : '',
                   ].join(' ')}

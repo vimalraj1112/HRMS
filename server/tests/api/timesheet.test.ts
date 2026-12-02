@@ -13,6 +13,7 @@ const TEST_HOLIDAY_NAME = 'Timesheet test holiday';
 interface DayRow {
   date: string;
   weekday: string;
+  isWeeklyOff: boolean;
   standardMinutes: number;
   workedMinutes: number;
   creditedMinutes: number;
@@ -189,7 +190,7 @@ describe('/api/v1/timesheets', () => {
     expect(ids.has(hrAdmin.employeeId as string)).toBe(false);
   });
 
-  it('builds a Monday to Sunday week with a 45 hour target', async () => {
+  it('builds a Monday to Sunday week from the employee shift (40 hours on the General shift)', async () => {
     const response = await request(app)
       .get(`/api/v1/timesheets/week?weekOf=${TEST_WEEK_START}`)
       .set(bearer(employee))
@@ -200,9 +201,10 @@ describe('/api/v1/timesheets', () => {
     if (!sheet) return;
 
     expect(sheet.days.map((day) => day.weekday)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-    expect(sheet.days.map((day) => day.standardMinutes)).toEqual([480, 480, 480, 480, 480, 300, 0]);
-    expect(sheet.totals.targetMinutes).toBe(2700);
-    expect(sheet.totals.standardMinutes).toBe(2700);
+    expect(sheet.days.map((day) => day.standardMinutes)).toEqual([480, 480, 480, 480, 480, 0, 0]);
+    expect(sheet.days.slice(5).every((day) => day.isWeeklyOff)).toBe(true);
+    expect(sheet.totals.targetMinutes).toBe(2400);
+    expect(sheet.totals.standardMinutes).toBe(2400);
     expect(response.body.data.week.start).toBe(TEST_WEEK_START);
     expect(response.body.data.week.end).toBe(toDateInputValue(addUtcDays(new Date(`${TEST_WEEK_START}T00:00:00.000Z`), 6)));
   });
@@ -245,17 +247,19 @@ describe('/api/v1/timesheets', () => {
     expect(friday.status).toBe('UNMARKED');
     expect(friday.creditedMinutes).toBe(0);
 
-    expect(saturday.standardMinutes).toBe(300);
+    // Saturday is a weekly off on the General shift, so the hours worked are overtime.
+    expect(saturday.isWeeklyOff).toBe(true);
+    expect(saturday.standardMinutes).toBe(0);
     expect(saturday.creditedMinutes).toBe(300);
-    expect(saturday.overtimeMinutes).toBe(0);
+    expect(saturday.overtimeMinutes).toBe(300);
 
     expect(sunday.standardMinutes).toBe(0);
     expect(sunday.creditedMinutes).toBe(0);
 
     expect(sheet.totals.creditedMinutes).toBe(540 + 0 + 480 + 480 + 0 + 300 + 0);
     expect(sheet.totals.workedMinutes).toBe(840);
-    expect(sheet.totals.overtimeMinutes).toBe(60);
-    expect(sheet.totals.shortfallMinutes).toBe(900);
+    expect(sheet.totals.overtimeMinutes).toBe(60 + 300);
+    expect(sheet.totals.shortfallMinutes).toBe(2400 - 1800);
     expect(sheet.totals.presentDays).toBe(2);
     expect(sheet.totals.leaveDays).toBe(1);
     expect(sheet.totals.holidayDays).toBe(1);
@@ -289,6 +293,7 @@ describe('/api/v1/timesheets', () => {
     const remaining = sheet.days
       .filter((day) => new Date(`${day.date}T00:00:00.000Z`).getTime() > today.getTime())
       .reduce((sum, day) => sum + day.standardMinutes, 0);
-    expect(sheet.totals.expectedMinutes).toBe(Math.max(0, 2700 - remaining));
+    expect(sheet.totals.expectedMinutes).toBe(Math.max(0, sheet.totals.targetMinutes - remaining));
+    expect(sheet.totals.targetMinutes).toBe(2400);
   });
 });
