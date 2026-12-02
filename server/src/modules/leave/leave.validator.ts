@@ -111,6 +111,7 @@ const policyFields = {
   isCompOff: z.boolean(),
   encashable: z.boolean(),
   maxEncashDays: nonNegativeNumber,
+  sandwichRule: z.boolean(),
 };
 
 export const createLeaveTypeSchema = z
@@ -121,6 +122,7 @@ export const createLeaveTypeSchema = z
     isCompOff: policyFields.isCompOff.default(false),
     encashable: policyFields.encashable.default(false),
     maxEncashDays: policyFields.maxEncashDays.default(0),
+    sandwichRule: policyFields.sandwichRule.default(false),
   })
   .refine((value) => !value.encashable || value.maxEncashDays > 0, {
     path: ['maxEncashDays'],

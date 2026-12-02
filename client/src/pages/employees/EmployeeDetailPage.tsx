@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { LettersMenu } from '@/components/employees/LettersMenu';
 import { Spinner } from '@/components/ui/States';
 import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
@@ -123,6 +124,7 @@ export function EmployeeProfile({ id, selfService = false }: { id: string; selfS
                 {isSelf && !can(role, 'employee:update') ? 'Edit contact details' : 'Edit'}
               </Button>
             ) : null}
+            {!selfService && can(role, 'checklist:manage') ? <LettersMenu employeeId={record.id} hasExitDate={Boolean(record.exitDate)} /> : null}
             {canChangeStatus ? (
               <Button variant="secondary" onClick={() => setStatusOpen(true)}>
                 Change status

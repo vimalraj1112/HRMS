@@ -36,6 +36,7 @@ const schema = z.object({
   isCompOff: z.boolean(),
   encashable: z.boolean(),
   maxEncashDays: z.coerce.number().min(0, 'Cannot be negative'),
+  sandwichRule: z.boolean(),
   color: z
     .string()
     .trim()
@@ -63,6 +64,7 @@ const emptyValues: FormValues = {
   isCompOff: false,
   encashable: false,
   maxEncashDays: 0,
+  sandwichRule: false,
   color: '#3b82f6',
   description: '',
 };
@@ -105,6 +107,7 @@ export function LeaveTypesPage() {
         isCompOff: values.isCompOff,
         encashable: values.encashable,
         maxEncashDays: values.encashable ? values.maxEncashDays : 0,
+        sandwichRule: values.sandwichRule,
         ...(values.color ? { color: values.color } : {}),
         ...(values.description ? { description: values.description } : {}),
       };
@@ -168,6 +171,7 @@ export function LeaveTypesPage() {
           {row.probationMonths > 0 ? <Badge>After {row.probationMonths} mo</Badge> : null}
           {row.isCompOff ? <Badge tone="purple">Comp-off</Badge> : null}
           {row.encashable ? <Badge tone="success">Encash ≤ {row.maxEncashDays}</Badge> : null}
+          {row.sandwichRule ? <Badge tone="warning">Sandwich</Badge> : null}
         </div>
       ),
     },
@@ -326,6 +330,7 @@ function LeaveTypeDialog({
           isCompOff: leaveType.isCompOff,
           encashable: leaveType.encashable,
           maxEncashDays: leaveType.maxEncashDays,
+          sandwichRule: leaveType.sandwichRule,
           color: leaveType.color ?? '',
           description: leaveType.description ?? '',
         }
@@ -505,6 +510,18 @@ function LeaveTypeDialog({
               onChange={(event) => setValues({ ...values, maxEncashDays: Number(event.target.value) })}
             />
           </div>
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={values.sandwichRule}
+              onChange={(event) => setValues({ ...values, sandwichRule: event.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            />
+            <span>
+              Sandwich rule
+              <span className="block text-xs text-slate-500">Weekends and holidays between leave days also count (Friday to Monday = 4 days).</span>
+            </span>
+          </label>
           <p className="text-xs text-slate-500">
             New joiners get the quota pro-rated by the months left in the year. At year end, unused days first carry forward (up to the limit above), then are paid out (up to this limit) at basic ÷ 30 per day in the next payroll; the rest lapse.
           </p>

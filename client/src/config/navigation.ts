@@ -114,6 +114,7 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Users,
         children: [
           { label: 'Directory', to: '/employees', roles: PEOPLE_LEADS },
+          { label: 'Org chart', to: '/org-chart', roles: PEOPLE_LEADS },
           { label: 'Departments', to: '/departments', roles: HR },
           { label: 'Designations', to: '/designations', roles: HR },
         ],

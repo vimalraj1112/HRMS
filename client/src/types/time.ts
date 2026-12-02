@@ -98,6 +98,8 @@ export interface LeaveType {
   isCompOff: boolean;
   encashable: boolean;
   maxEncashDays: number;
+  /** Weekly offs and holidays between leave days count as leave. */
+  sandwichRule: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -256,6 +258,7 @@ export interface LeaveTypePayload {
   isCompOff: boolean;
   encashable: boolean;
   maxEncashDays: number;
+  sandwichRule: boolean;
 }
 
 export interface HolidayListQuery extends PageQuery {

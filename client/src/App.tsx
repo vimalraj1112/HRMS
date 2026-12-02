@@ -44,6 +44,7 @@ import { TimesheetsPage } from '@/pages/timesheets/TimesheetsPage';
 import { ShiftsPage } from '@/pages/shifts/ShiftsPage';
 import { ImportPage } from '@/pages/imports/ImportPage';
 import { ChecklistsPage } from '@/pages/checklists/ChecklistsPage';
+import { OrgChartPage } from '@/pages/employees/OrgChartPage';
 import { ChecklistDetailPage } from '@/pages/checklists/ChecklistDetailPage';
 import { CorrectionsPage } from '@/pages/attendance/CorrectionsPage';
 import { UsersPage } from '@/pages/users/UsersPage';
@@ -217,6 +218,17 @@ export default function App() {
           <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER']}>
             <Shell>
               <CorrectionsPage />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/org-chart"
+        element={
+          <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER']}>
+            <Shell>
+              <OrgChartPage />
             </Shell>
           </ProtectedRoute>
         }

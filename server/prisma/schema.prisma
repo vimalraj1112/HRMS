@@ -559,6 +559,8 @@ model LeaveType {
   /// Unused days above the carry-forward limit are paid out at year end, up to maxEncashDays.
   encashable         Boolean      @default(false)
   maxEncashDays      Decimal      @default(0) @map("max_encash_days") @db.Decimal(6, 2)
+  /// Sandwich rule: weekly offs and holidays between leave days also count as leave.
+  sandwichRule       Boolean      @default(false) @map("sandwich_rule")
   color              String?      @db.VarChar(20)
   isActive           Boolean      @default(true) @map("is_active")
   createdAt          DateTime     @default(now()) @map("created_at")

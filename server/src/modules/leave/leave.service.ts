@@ -554,14 +554,18 @@ export async function getRequest(id: string, scope: EmployeeScope) {
  * The days a leave request actually uses: every day in the range except the
  * employee's weekly offs (from their shift) and company holidays.
  */
-async function leaveDaysBetween(employeeId: string, startDate: Date, endDate: Date): Promise<Date[]> {
+async function leaveDaysBetween(employeeId: string, startDate: Date, endDate: Date, sandwichRule = false): Promise<Date[]> {
   const [holidays, shiftFor] = await Promise.all([
     holidaySetBetween(startDate, endDate),
     loadShiftResolver([employeeId], startDate, endDate),
   ]);
-  return eachUtcDay(startDate, endDate).filter(
-    (day) => !isWeeklyOff(shiftFor(employeeId, day), day) && !holidays.has(toDateInputValue(day)),
-  );
+  const days = eachUtcDay(startDate, endDate);
+  const working = days.filter((day) => !isWeeklyOff(shiftFor(employeeId, day), day) && !holidays.has(toDateInputValue(day)));
+  // Sandwich rule: offs and holidays between the first and last leave day count too.
+  if (!sandwichRule || working.length === 0) return working;
+  const first = working[0]?.getTime() ?? 0;
+  const last = working[working.length - 1]?.getTime() ?? 0;
+  return days.filter((day) => day.getTime() >= first && day.getTime() <= last);
 }
 
 export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: RequestMeta) {
@@ -606,7 +610,7 @@ export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: Reque
     );
   }
 
-  const totalDays = (await leaveDaysBetween(employee.id, startDate, endDate)).length;
+  const totalDays = (await leaveDaysBetween(employee.id, startDate, endDate, leaveType.sandwichRule)).length;
   if (totalDays <= 0) {
     throw ApiError.unprocessable('The selected range does not contain any working days');
   }
@@ -739,7 +743,8 @@ export async function decideRequest(id: string, body: DecideLeaveBody, actor: Ac
 
   if (!balance) throw ApiError.unprocessable('The leave balance for this request is missing');
 
-  const leaveDays = await leaveDaysBetween(request.employeeId, request.startDate, request.endDate);
+  const sandwich = await prisma.leaveType.findUnique({ where: { id: request.leaveTypeId }, select: { sandwichRule: true } });
+  const leaveDays = await leaveDaysBetween(request.employeeId, request.startDate, request.endDate, sandwich?.sandwichRule ?? false);
 
   const stageUpdate: Prisma.LeaveRequestUncheckedUpdateInput =
     stage === 'manager'
@@ -944,6 +949,7 @@ const LEAVE_TYPE_SELECT = {
   isCompOff: true,
   encashable: true,
   maxEncashDays: true,
+  sandwichRule: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -1022,6 +1028,7 @@ export async function createLeaveType(body: CreateLeaveTypeBody, actor: Actor, m
       isCompOff: body.isCompOff,
       encashable: body.encashable,
       maxEncashDays: body.maxEncashDays,
+      sandwichRule: body.sandwichRule,
     },
     select: LEAVE_TYPE_SELECT,
   });
@@ -1093,6 +1100,7 @@ export async function updateLeaveType(id: string, body: UpdateLeaveTypeBody, act
       ...(body.isCompOff !== undefined ? { isCompOff: body.isCompOff } : {}),
       ...(body.encashable !== undefined ? { encashable: body.encashable } : {}),
       ...(body.maxEncashDays !== undefined ? { maxEncashDays: body.maxEncashDays } : {}),
+      ...(body.sandwichRule !== undefined ? { sandwichRule: body.sandwichRule } : {}),
     },
     select: LEAVE_TYPE_SELECT,
   });
