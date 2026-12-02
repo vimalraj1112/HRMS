@@ -24,6 +24,7 @@ export const ACCOUNTS = {
   manager: { email: 'manager.eng@superlink.local', password: env.SEED_DEFAULT_PASSWORD },
   finance: { email: 'finance@superlink.local', password: env.SEED_DEFAULT_PASSWORD },
   employee: { email: 'ananya@superlink.local', password: env.SEED_DEFAULT_PASSWORD },
+  employee2: { email: 'vikram@superlink.local', password: env.SEED_DEFAULT_PASSWORD },
 } satisfies Record<string, Credentials>;
 
 export interface LoginResult {

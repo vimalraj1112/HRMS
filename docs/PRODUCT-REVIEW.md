@@ -14,7 +14,7 @@ The foundations are better than most in-house HRMS projects:
 
 Three gaps keep it from being "market-ready":
 
-1. **Employees cannot record their own attendance.** HR records every day by hand. The market expects self clock-in from web or mobile.
+1. ~~**Attendance relies on typed-in times.**~~ Employees could mark today themselves, but they typed their own check-in time, so it worked on trust. **Done:** server-timed self clock-in/out shipped after this review (see the roadmap).
 2. **Payroll does not calculate statutory deductions.** PF, ESI, professional tax and TDS are typed in per salary structure rather than calculated by rule. Indian buyers judge an HRMS largely on payroll compliance.
 3. **The system never sends email.** SMTP settings exist in `server/src/config/env.ts`, but nothing uses them. So there are no emailed payslips, approval alerts or password reset.
 
@@ -25,7 +25,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Module | What it does | Usefulness | Market comparison |
 |---|---|---|---|
 | Employees, departments, designations | Directory, profiles, reporting manager, status | Essential | **On par** for basics. Missing: custom fields, org chart, bulk import |
-| Attendance | HR records daily status, check-in/out times and corrections; sources Manual / Biometric / Import / System | Essential | **Behind.** No employee clock-in, no shifts, no geo/IP rules, no regularisation requests. Biometric is only a label (no device sync) |
+| Attendance | Server-timed employee clock-in/out with automatic Late and Half day; HR records and corrects any day | Essential | **Closer.** Clock-in now done. Still missing: shifts, geo/IP rules, regularisation requests and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays | Essential | **Mostly on par.** Missing: accrual and carry-forward rules, comp-off, sandwich rule, leave encashment |
 | Payroll | Salary structures, monthly runs, loss-of-pay from absences, printable and PDF payslips | Essential | **Behind.** Deductions are typed in, not calculated. No bank transfer file, no Form 16, PF ECR or ESI returns, reimbursements, arrears or full-and-final settlement |
@@ -44,7 +44,12 @@ The roadmap is ordered by business value per unit of effort.
 
 ### Priority 1: needed to compete
 
-1. **Employee self clock-in/out:** a web button on the dashboard, with optional IP allow-list or geolocation, and a "regularise" request when someone forgets to clock in. The `Attendance` model already has `checkIn`, `checkOut`, `ipAddress` and `source: SYSTEM`, so this is mostly an endpoint plus UI.
+1. **Employee self clock-in/out.** ✅ *Done.*
+   - Clock in/out buttons on the dashboard and My attendance, using server time in the office time zone.
+   - Automatic Late (after the office start time plus a grace period) and Half day (short days).
+   - Work-from location, the IP address is stored, and a reminder appears for a missed clock-out.
+   - Configured with `ATTENDANCE_TIMEZONE`, `OFFICE_START_TIME`, `LATE_GRACE_MINUTES` and `HALF_DAY_MINUTES`.
+   - *Still to do:* IP allow-list or geofence, and a "regularise" request so employees can fix a missed punch themselves.
 2. **Statutory payroll engine:**
    - PF at 12% of basic, capped at the wage ceiling
    - ESI at 0.75% / 3.25% under the wage threshold
@@ -92,7 +97,7 @@ The roadmap is ordered by business value per unit of effort.
 | Area | Rating | Why |
 |---|---|---|
 | Core HR records | ★★★★☆ | Complete and well-structured |
-| Attendance | ★★☆☆☆ | No self-service or shifts |
+| Attendance | ★★★☆☆ | Clock-in done; no shifts or geo rules yet |
 | Leave | ★★★★☆ | Good workflow; needs policy rules |
 | Payroll (India) | ★★☆☆☆ | Runs payroll, but compliance is manual |
 | Recruitment | ★★★☆☆ | Good tracker; no careers page or letters |
@@ -101,4 +106,4 @@ The roadmap is ordered by business value per unit of effort.
 | UX and help | ★★★★☆ | Clean, consistent, role-aware help |
 | Integrations and notifications | ★☆☆☆☆ | In-app only |
 
-**Recommendation:** build Priority 1 items 1–3 next: self clock-in, statutory payroll and email. They are the features a buyer checks first in a demo, and the data model already supports most of the work.
+**Recommendation:** with self clock-in done, build Priority 1 items 2–3 next: statutory payroll and email. They are the features a buyer checks first in a demo, and the data model already supports most of the work.

@@ -55,6 +55,35 @@ export function combineDateAndTime(date: string, time: string): Date {
   return new Date(`${date}T${time}:00.000Z`);
 }
 
+/**
+ * The current wall-clock moment in a time zone. Attendance stores times as the
+ * office wall clock written as UTC (see combineDateAndTime), so `wall` follows
+ * that convention: 10:05 in Kolkata becomes 10:05Z.
+ */
+export function zonedNow(timeZone: string, now: Date = new Date()): { date: string; time: string; wall: Date } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((entry) => entry.type === type)?.value ?? '00';
+  const date = `${part('year')}-${part('month')}-${part('day')}`;
+  const time = `${part('hour')}:${part('minute')}`;
+  return { date, time, wall: new Date(`${date}T${time}:${part('second')}.000Z`) };
+}
+
+/** Adds minutes to an HH:MM time, clamped to the same day. */
+export function addMinutesToTime(time: string, minutes: number): string {
+  const [hours = 0, mins = 0] = time.split(':').map(Number);
+  const total = Math.min(hours * 60 + mins + minutes, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export function minutesBetween(checkIn: Date | null, checkOut: Date | null): number | null {
   if (!checkIn || !checkOut) return null;
   const minutes = Math.round((checkOut.getTime() - checkIn.getTime()) / 60_000);

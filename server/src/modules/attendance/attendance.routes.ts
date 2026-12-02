@@ -5,15 +5,20 @@ import { requirePermission } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate.middleware';
 import {
   attendanceSummaryController,
+  clockInController,
+  clockOutController,
   correctAttendanceController,
   listAttendanceController,
   listMyAttendanceController,
   listTeamAttendanceController,
   markAttendanceController,
+  myTodayController,
 } from './attendance.controller';
 import {
   attendanceIdParamSchema,
   attendanceSummaryQuerySchema,
+  clockInSchema,
+  clockOutSchema,
   correctAttendanceSchema,
   listAttendanceQuerySchema,
   markAttendanceSchema,
@@ -28,6 +33,22 @@ attendanceRouter.get(
   requirePermission(PERMISSIONS.ATTENDANCE_READ_OWN),
   validate({ query: listAttendanceQuerySchema }),
   listMyAttendanceController,
+);
+
+attendanceRouter.get('/my/today', requirePermission(PERMISSIONS.ATTENDANCE_MARK), myTodayController);
+
+attendanceRouter.post(
+  '/clock-in',
+  requirePermission(PERMISSIONS.ATTENDANCE_MARK),
+  validate({ body: clockInSchema }),
+  clockInController,
+);
+
+attendanceRouter.post(
+  '/clock-out',
+  requirePermission(PERMISSIONS.ATTENDANCE_MARK),
+  validate({ body: clockOutSchema }),
+  clockOutController,
 );
 
 attendanceRouter.get(

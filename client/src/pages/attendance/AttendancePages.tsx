@@ -3,6 +3,7 @@ import { Pencil, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { ClockCard } from '@/components/attendance/ClockCard';
 import { DataTable, type Column } from '@/components/data/DataTable';
 import { Badge, StatusBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -77,10 +78,17 @@ function duration(minutes: number | null): string {
   return hours > 0 ? `${hours}h ${rest}m` : `${rest}m`;
 }
 
+const SOURCE_LABELS: Record<string, string> = {
+  SYSTEM: 'System',
+  MANUAL: 'Manual',
+  BIOMETRIC: 'Biometric',
+  IMPORT: 'Import',
+};
+
 const COPY: Record<AttendanceScope, { title: string; description: string }> = {
   my: {
     title: 'My Attendance',
-    description: 'Your daily attendance, check in times and monthly summary.',
+    description: 'Clock in when you start and clock out when you finish. Your history is below.',
   },
   team: {
     title: 'Team Attendance',
@@ -204,7 +212,7 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
     {
       key: 'source',
       header: 'Source',
-      render: (row) => <Badge tone={row.source === 'SYSTEM' ? 'info' : 'neutral'}>{row.source}</Badge>,
+      render: (row) => <Badge tone={row.source === 'SYSTEM' && row.checkIn ? 'info' : 'neutral'}>{row.source === 'SYSTEM' && row.checkIn ? 'Clock-in' : (SOURCE_LABELS[row.source] ?? row.source)}</Badge>,
     },
     ...(canCorrect
       ? [
@@ -234,7 +242,7 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
         title={COPY[scope].title}
         description={COPY[scope].description}
         actions={
-          scope === 'my' || canCorrect ? (
+          scope !== 'my' && canCorrect ? (
             <Button
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => {
@@ -242,11 +250,13 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
                 save.reset();
               }}
             >
-              {scope === 'my' ? 'Mark today' : 'Record attendance'}
+              Record attendance
             </Button>
           ) : null
         }
       />
+
+      {scope === 'my' ? <ClockCard className="mb-5" /> : null}
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">

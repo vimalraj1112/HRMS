@@ -7,6 +7,7 @@ import type {
   AttendanceRecord,
   AttendanceSummaryQuery,
   AttendanceSummaryRow,
+  MyAttendanceToday,
 } from '@/types/time';
 import type { Page } from './employee.service';
 
@@ -40,5 +41,20 @@ export async function markAttendance(payload: AttendancePayload): Promise<Attend
 
 export async function correctAttendance(id: string, payload: AttendanceCorrectionPayload): Promise<AttendanceRecord> {
   const response = await api.patch<ApiSuccess<AttendanceRecord>>(`/attendance/${id}`, payload);
+  return response.data.data;
+}
+
+export async function getMyToday(): Promise<MyAttendanceToday> {
+  const response = await api.get<ApiSuccess<MyAttendanceToday>>('/attendance/my/today');
+  return response.data.data;
+}
+
+export async function clockIn(payload: { workFrom?: string; notes?: string } = {}): Promise<AttendanceRecord> {
+  const response = await api.post<ApiSuccess<AttendanceRecord>>('/attendance/clock-in', payload);
+  return response.data.data;
+}
+
+export async function clockOut(payload: { notes?: string } = {}): Promise<AttendanceRecord> {
+  const response = await api.post<ApiSuccess<AttendanceRecord>>('/attendance/clock-out', payload);
   return response.data.data;
 }

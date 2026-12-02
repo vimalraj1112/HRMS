@@ -174,21 +174,21 @@ export const HELP_FAQS: HelpFaq[] = [
   {
     id: 'mark-attendance',
     category: 'attendance',
-    question: 'How do I mark my attendance?',
+    question: 'How do I clock in and out?',
     answer: [
-      '1. Open My Attendance.',
-      '2. Choose Present, Late or Half day and enter your check-in time (check-out is optional).',
-      '3. Save. You can only mark today, and only once.',
-      'If a record already exists for today, or today is covered by approved leave, a holiday or a week-off, the system will refuse the entry. Ask HR to correct it instead.',
+      '1. Press Clock in on the Dashboard or on My Attendance when you start work. On My Attendance you can also say where you are working from (Office, Home or Client site).',
+      '2. Press Clock out when you finish. Your hours worked are calculated automatically and appear on your timesheet.',
+      'The time is taken from the server, not your device. Clocking in after the office start time plus the grace period marks the day Late. Clocking out before the half-day threshold marks it Half day (you are asked to confirm first).',
+      'You can clock in once per day. If you are on approved leave, or HR has already recorded today, the clock is disabled. Ask HR to correct it instead.',
     ],
     links: [{ label: 'My Attendance', to: '/attendance/my' }],
   },
   {
     id: 'wrong-attendance',
     category: 'attendance',
-    question: 'I marked the wrong time or forgot a day. How is it fixed?',
+    question: 'I forgot to clock in or out. How is it fixed?',
     answer: [
-      'Employees cannot edit past days. HR records or corrects attendance from the Attendance page using the employee picker; every correction stores who made it and you receive a notification.',
+      'Employees cannot edit past days. If you forget to clock out, My Attendance shows a reminder for that day. HR records or corrects attendance from the Attendance page using the employee picker; every correction stores who made it and you receive a notification.',
     ],
     links: [{ label: 'Attendance (HR)', to: '/attendance' }],
   },

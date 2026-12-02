@@ -6,6 +6,8 @@ import { getParams, getQuery } from '../../utils/request';
 import * as attendanceService from './attendance.service';
 import type {
   AttendanceSummaryQuery,
+  ClockInBody,
+  ClockOutBody,
   CorrectAttendanceBody,
   ListAttendanceQuery,
   MarkAttendanceBody,
@@ -56,6 +58,28 @@ export async function markAttendanceController(req: Request, res: Response): Pro
     getRequestMeta(req),
   );
   sendCreated(res, record, 'Attendance recorded');
+}
+
+export async function myTodayController(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await attendanceService.getMyToday(actorOf(req)), "Today's attendance retrieved");
+}
+
+export async function clockInController(req: Request, res: Response): Promise<void> {
+  const record = await attendanceService.clockIn(
+    req.validated?.body as ClockInBody,
+    actorOf(req),
+    getRequestMeta(req),
+  );
+  sendCreated(res, record, 'Clocked in');
+}
+
+export async function clockOutController(req: Request, res: Response): Promise<void> {
+  const record = await attendanceService.clockOut(
+    req.validated?.body as ClockOutBody,
+    actorOf(req),
+    getRequestMeta(req),
+  );
+  sendSuccess(res, record, 'Clocked out');
 }
 
 export async function correctAttendanceController(req: Request, res: Response): Promise<void> {

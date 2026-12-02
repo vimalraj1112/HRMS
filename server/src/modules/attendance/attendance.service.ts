@@ -1,4 +1,5 @@
 import { AttendanceSource, AuditAction, type AttendanceStatus, type Prisma } from '@prisma/client';
+import { env } from '../../config/env';
 import { prisma } from '../../config/prisma';
 import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import type { EmployeeScope } from '../../middleware/rbac.middleware';
@@ -7,16 +8,22 @@ import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { notifyEmployee } from '../notifications/notifications.service';
 import {
+  addMinutesToTime,
+  addUtcDays,
   combineDateAndTime,
   countWorkingDays,
   differenceInDays,
+  isWeekend,
   minutesBetween,
   toDateInputValue,
   toUtcDate,
   todayUtc,
+  zonedNow,
 } from '../../utils/workdays';
 import type {
   AttendanceSummaryQuery,
+  ClockInBody,
+  ClockOutBody,
   CorrectAttendanceBody,
   ListAttendanceQuery,
   MarkAttendanceBody,
@@ -227,34 +234,18 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
     throw ApiError.forbidden('You can only record your own attendance');
   }
 
+  // Typed-in times are for HR only. Everyone else records attendance with
+  // clock-in / clock-out, where the server supplies the time.
+  if (!canMarkOthers) {
+    throw ApiError.forbidden('Use Clock in and Clock out to record your attendance');
+  }
+
   const date = toUtcDate(payload.date);
-  const today = todayUtc();
-  const dayOffset = differenceInDays(date, today);
+  const dayOffset = differenceInDays(date, todayUtc());
 
   if (dayOffset > 0) throw ApiError.unprocessable('Attendance cannot be marked for a future date');
 
   const status = payload.status;
-
-  if (!canMarkOthers) {
-    if (dayOffset < 0) throw ApiError.unprocessable('Employees can only mark attendance for today');
-    if (!SELF_MARKABLE.includes(status)) {
-      throw ApiError.unprocessable('Employees may only mark themselves present, late or on a half day');
-    }
-
-    const approvedLeave = await prisma.leaveRequest.findFirst({
-      where: {
-        employeeId,
-        status: 'APPROVED',
-        startDate: { lte: date },
-        endDate: { gte: date },
-      },
-      select: { id: true },
-    });
-
-    if (approvedLeave) {
-      throw ApiError.unprocessable('You have approved leave on this date, so attendance cannot be marked');
-    }
-  }
 
   const existing = await prisma.attendance.findUnique({
     where: { employeeId_date: { employeeId, date } },
@@ -265,10 +256,6 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
   const checkOut = payload.checkOut ? combineDateAndTime(payload.date, payload.checkOut) : null;
   const totalMinutes = minutesBetween(checkIn, checkOut);
   const isCorrection = existing !== null;
-
-  if (existing && !canMarkOthers) {
-    throw ApiError.conflict('Attendance has already been recorded for this date');
-  }
 
   const record = await prisma.attendance.upsert({
     where: { employeeId_date: { employeeId, date } },
@@ -292,8 +279,9 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
       workFrom: payload.workFrom ?? null,
       workTo: payload.workTo ?? null,
       notes: payload.notes ?? null,
-      isCorrected: canMarkOthers,
-      ...(canMarkOthers ? { correctedById: actor.employeeId, correctedAt: new Date() } : {}),
+      isCorrected: true,
+      correctedById: actor.employeeId,
+      correctedAt: new Date(),
     },
     select: ATTENDANCE_SELECT,
   });
@@ -404,6 +392,167 @@ export async function correctAttendance(id: string, payload: CorrectAttendanceBo
       entityId: id,
     });
   }
+
+  return record;
+}
+
+/* ------------------------------------------------------------------ */
+/* Self clock-in / clock-out                                           */
+/* ------------------------------------------------------------------ */
+
+/** Office rules that decide whether a clock-in is Late and a short day a Half day. */
+export function attendancePolicy() {
+  return {
+    timezone: env.ATTENDANCE_TIMEZONE,
+    officeStart: env.OFFICE_START_TIME,
+    lateAfter: addMinutesToTime(env.OFFICE_START_TIME, env.LATE_GRACE_MINUTES),
+    graceMinutes: env.LATE_GRACE_MINUTES,
+    halfDayMinutes: env.HALF_DAY_MINUTES,
+  };
+}
+
+function requireEmployee(actor: Actor): string {
+  if (!actor.employeeId) throw ApiError.unprocessable('Your user account is not linked to an employee record');
+  return actor.employeeId;
+}
+
+function wallTime(value: Date): string {
+  return value.toISOString().slice(11, 16);
+}
+
+/** Everything the clock card needs: the office date, today's record and any blockers. */
+export async function getMyToday(actor: Actor) {
+  const employeeId = requireEmployee(actor);
+  const policy = attendancePolicy();
+  const now = zonedNow(policy.timezone);
+  const date = toUtcDate(now.date);
+
+  const [record, leave, holiday, missedClockOut] = await Promise.all([
+    prisma.attendance.findUnique({ where: { employeeId_date: { employeeId, date } }, select: ATTENDANCE_SELECT }),
+    prisma.leaveRequest.findFirst({
+      where: { employeeId, status: 'APPROVED', startDate: { lte: date }, endDate: { gte: date } },
+      select: { id: true, leaveType: { select: { name: true } } },
+    }),
+    prisma.holiday.findFirst({ where: { isActive: true, date }, select: { name: true } }),
+    prisma.attendance.findFirst({
+      where: {
+        employeeId,
+        date: { lt: date, gte: addUtcDays(date, -7) },
+        checkIn: { not: null },
+        checkOut: null,
+      },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    }),
+  ]);
+
+  return {
+    date: now.date,
+    now: now.wall.toISOString(),
+    policy,
+    record,
+    onLeave: leave ? { name: leave.leaveType.name } : null,
+    holiday: holiday ? { name: holiday.name } : null,
+    isWeekend: isWeekend(date),
+    missedClockOut: missedClockOut ? toDateInputValue(missedClockOut.date) : null,
+  };
+}
+
+export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestMeta) {
+  const employeeId = requireEmployee(actor);
+  const policy = attendancePolicy();
+  const now = zonedNow(policy.timezone);
+  const date = toUtcDate(now.date);
+
+  const approvedLeave = await prisma.leaveRequest.findFirst({
+    where: { employeeId, status: 'APPROVED', startDate: { lte: date }, endDate: { gte: date } },
+    select: { id: true },
+  });
+  if (approvedLeave) throw ApiError.unprocessable('You are on approved leave today, so you cannot clock in');
+
+  const existing = await prisma.attendance.findUnique({
+    where: { employeeId_date: { employeeId, date } },
+    select: { status: true, checkIn: true },
+  });
+  if (existing?.checkIn) {
+    throw ApiError.conflict(`You already clocked in today at ${wallTime(existing.checkIn)}`);
+  }
+  if (existing) {
+    throw ApiError.conflict(
+      `Today is already recorded as ${existing.status.replace(/_/g, ' ').toLowerCase()}. Ask HR to correct it if this is wrong.`,
+    );
+  }
+
+  const status: AttendanceStatus = now.time > policy.lateAfter ? 'LATE' : 'PRESENT';
+
+  const record = await prisma.attendance.create({
+    data: {
+      employeeId,
+      date,
+      status,
+      checkIn: now.wall,
+      source: AttendanceSource.SYSTEM,
+      ipAddress: meta.ip || null,
+      workFrom: payload.workFrom ?? null,
+      notes: payload.notes ?? null,
+    },
+    select: ATTENDANCE_SELECT,
+  });
+
+  await recordAudit({
+    userId: actor.id,
+    userEmail: actor.email,
+    action: AuditAction.ATTENDANCE_CREATE,
+    entity: 'Attendance',
+    entityId: record.id,
+    meta,
+    newValue: { event: 'CLOCK_IN', status: record.status, checkIn: record.checkIn, date: record.date },
+  });
+
+  return record;
+}
+
+export async function clockOut(payload: ClockOutBody, actor: Actor, meta: RequestMeta) {
+  const employeeId = requireEmployee(actor);
+  const policy = attendancePolicy();
+  const now = zonedNow(policy.timezone);
+  const date = toUtcDate(now.date);
+
+  const existing = await prisma.attendance.findUnique({
+    where: { employeeId_date: { employeeId, date } },
+    select: { id: true, status: true, checkIn: true, checkOut: true, notes: true },
+  });
+
+  if (!existing?.checkIn) throw ApiError.unprocessable('You have not clocked in today');
+  if (existing.checkOut) {
+    throw ApiError.conflict(`You already clocked out today at ${wallTime(existing.checkOut)}`);
+  }
+
+  const totalMinutes = Math.max(0, Math.round((now.wall.getTime() - existing.checkIn.getTime()) / 60_000));
+  const isShortDay = SELF_MARKABLE.includes(existing.status) && totalMinutes < policy.halfDayMinutes;
+  const status: AttendanceStatus = isShortDay ? 'HALF_DAY' : existing.status;
+  const notes = payload.notes
+    ? existing.notes
+      ? `${existing.notes}\n${payload.notes}`.slice(0, 255)
+      : payload.notes
+    : existing.notes;
+
+  const record = await prisma.attendance.update({
+    where: { id: existing.id },
+    data: { checkOut: now.wall, totalMinutes, status, notes },
+    select: ATTENDANCE_SELECT,
+  });
+
+  await recordAudit({
+    userId: actor.id,
+    userEmail: actor.email,
+    action: AuditAction.ATTENDANCE_UPDATE,
+    entity: 'Attendance',
+    entityId: record.id,
+    meta,
+    oldValue: { status: existing.status, checkOut: null },
+    newValue: { event: 'CLOCK_OUT', status: record.status, checkOut: record.checkOut, totalMinutes },
+  });
 
   return record;
 }

@@ -72,6 +72,21 @@ export const correctAttendanceSchema = z
   })
   .refine(checkInOutOrder, { path: ['checkOut'], message: 'Check out must be after check in' });
 
+export const clockInSchema = z
+  .object({
+    workFrom: z.string().trim().max(120).optional(),
+    notes: z.string().trim().max(255).optional(),
+  })
+  .default({});
+
+export const clockOutSchema = z
+  .object({
+    notes: z.string().trim().max(255).optional(),
+  })
+  .default({});
+
+export type ClockInBody = z.infer<typeof clockInSchema>;
+export type ClockOutBody = z.infer<typeof clockOutSchema>;
 export type ListAttendanceQuery = z.infer<typeof listAttendanceQuerySchema>;
 export type AttendanceSummaryQuery = z.infer<typeof attendanceSummaryQuerySchema>;
 export type MarkAttendanceBody = z.infer<typeof markAttendanceSchema>;

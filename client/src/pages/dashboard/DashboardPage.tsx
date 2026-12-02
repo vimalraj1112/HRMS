@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { ClockButton } from '@/components/attendance/ClockCard';
 import {
   Banknote,
   Briefcase,
@@ -132,7 +133,7 @@ function attentionFor(data: DashboardPayload, role: Role | undefined): Attention
       cta: 'View documents',
     };
   }
-  return { message: 'You are all caught up. Start the day by marking your attendance.', to: '/attendance/my', cta: 'Mark attendance' };
+  return { message: 'You are all caught up. Your clock-in and hours worked are on My attendance.', to: '/attendance/my', cta: 'Open my attendance' };
 }
 
 function WelcomeCard({ name, attention, className }: { name: string | undefined; attention: Attention; className?: string }) {
@@ -583,7 +584,7 @@ function RecruitmentSummary({ data }: { data: DashboardPayload['recruitment'] })
 }
 
 const QUICK_ACTIONS = [
-  { label: 'Mark attendance', to: '/attendance/my', icon: Clock },
+  { label: 'Clock in / out', to: '/attendance/my', icon: Clock },
   { label: 'Apply for leave', to: '/leaves/my', icon: CalendarPlus },
   { label: 'My payslips', to: '/payroll/payslips', icon: Receipt },
   { label: 'Upload document', to: '/documents', icon: Upload },
@@ -630,9 +631,7 @@ export function DashboardPage() {
               Apply for leave
             </Button>
           </Link>
-          <Link to="/attendance/my" tabIndex={-1}>
-            <Button leftIcon={<Clock className="h-4 w-4" />}>Mark attendance</Button>
-          </Link>
+          <ClockButton />
         </>
       }
     />

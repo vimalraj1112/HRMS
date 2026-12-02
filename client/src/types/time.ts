@@ -251,3 +251,24 @@ export interface HolidayPayload {
   description?: string;
   isActive: boolean;
 }
+
+/** GET /attendance/my/today: everything the clock card needs. */
+export interface MyAttendanceToday {
+  /** The office's calendar date (YYYY-MM-DD) in its time zone. */
+  date: string;
+  /** Office wall-clock time written as UTC, matching how check-in times are stored. */
+  now: string;
+  policy: {
+    timezone: string;
+    officeStart: string;
+    lateAfter: string;
+    graceMinutes: number;
+    halfDayMinutes: number;
+  };
+  record: AttendanceRecord | null;
+  onLeave: { name: string } | null;
+  holiday: { name: string } | null;
+  isWeekend: boolean;
+  /** Date of a recent day the employee clocked in but never clocked out. */
+  missedClockOut: string | null;
+}

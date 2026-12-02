@@ -592,6 +592,9 @@ export async function runSeed(): Promise<void> {
     if (holidayDates.has(isoDate)) continue;
 
     for (const [index, employeeId] of employeeIds.entries()) {
+      // Leave today open for employee accounts so they can try self clock-in.
+      if (offset === 0 && createdEmployees[index]?.role === Role.EMPLOYEE) continue;
+
       if (isWeekend(date)) {
         attendanceRows.push({ employeeId, date, status: 'WEEK_OFF', source: 'SYSTEM' });
         continue;
