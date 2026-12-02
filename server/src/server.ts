@@ -4,6 +4,7 @@ import { disconnectCache } from './config/cache';
 import { env, isProduction } from './config/env';
 import { logger } from './config/logger';
 import { connectDatabase, disconnectDatabase } from './config/prisma';
+import { resumePendingEmails } from './modules/email/email.service';
 import { assertDatabaseReachable } from './modules/health/health.service';
 
 async function bootstrap(): Promise<void> {
@@ -18,6 +19,9 @@ async function bootstrap(): Promise<void> {
       `${env.APP_NAME} API listening on port ${env.PORT}`,
     );
   });
+
+  // Emails queued before a restart are picked up again.
+  void resumePendingEmails();
 
   server.headersTimeout = 65_000;
   server.requestTimeout = 60_000;

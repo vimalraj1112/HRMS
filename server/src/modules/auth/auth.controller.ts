@@ -4,7 +4,7 @@ import { getRequestMeta } from '../../services/audit.service';
 import { sendSuccess } from '../../utils/apiResponse';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH, type AuthSession } from './auth.types';
 import * as authService from './auth.service';
-import type { ChangePasswordBody, LoginBody } from './auth.validator';
+import type { ChangePasswordBody, ForgotPasswordBody, LoginBody, ResetPasswordBody } from './auth.validator';
 
 function cookieOptions(expiresAt: Date): CookieOptions {
   return {
@@ -65,4 +65,18 @@ export async function changePasswordController(req: Request, res: Response): Pro
   );
   res.clearCookie(REFRESH_COOKIE_NAME, { path: REFRESH_COOKIE_PATH });
   sendSuccess(res, null, 'Password changed. Please sign in again.');
+}
+
+export async function passwordResetAvailableController(_req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await authService.passwordResetAvailable(), 'Password reset availability retrieved');
+}
+
+export async function forgotPasswordController(req: Request, res: Response): Promise<void> {
+  await authService.requestPasswordReset(req.validated?.body as ForgotPasswordBody, getRequestMeta(req));
+  sendSuccess(res, null, 'If an account exists for that email, a reset link is on its way.');
+}
+
+export async function resetPasswordController(req: Request, res: Response): Promise<void> {
+  await authService.resetPassword(req.validated?.body as ResetPasswordBody, getRequestMeta(req));
+  sendSuccess(res, null, 'Password updated. You can now sign in.');
 }

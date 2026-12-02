@@ -7,7 +7,11 @@ import { ApiError } from '../../utils/ApiError';
 import { hashToken, issueTokens, verifyRefreshToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import type { AuthSession, AuthUserPayload } from './auth.types';
-import type { ChangePasswordBody, LoginBody } from './auth.validator';
+import { randomBytes } from 'node:crypto';
+import { sha256 } from '../../utils/secrets';
+import { isEmailEnabled, queueEmailToUser } from '../email/email.service';
+import { appUrl, passwordChangedEmail, passwordResetEmail } from '../email/email.templates';
+import type { ChangePasswordBody, ForgotPasswordBody, LoginBody, ResetPasswordBody } from './auth.validator';
 
 const USER_SELECT = {
   id: true,
@@ -301,4 +305,105 @@ export async function changePassword(
     entityId: userId,
     meta,
   });
+}
+
+/* ───────────────────────────── Self-service password reset ───────────────────────────── */
+
+/** Whether the login page should offer "Forgot password?" (it needs working email). */
+export async function passwordResetAvailable(): Promise<{ enabled: boolean }> {
+  return { enabled: await isEmailEnabled() };
+}
+
+/**
+ * Always resolves the same way whether or not the address has an account, so
+ * the endpoint cannot be used to discover who works here.
+ */
+export async function requestPasswordReset(payload: ForgotPasswordBody, meta: RequestMeta): Promise<void> {
+  if (!(await isEmailEnabled())) {
+    throw ApiError.unprocessable('Password reset by email is not available. Ask your HR administrator to reset your password.');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: payload.email },
+    select: { id: true, email: true, status: true },
+  });
+  if (!user || user.status !== 'ACTIVE') return;
+
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + env.PASSWORD_RESET_TTL_MINUTES * 60_000);
+
+  await prisma.$transaction([
+    // Only the newest link works.
+    prisma.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+    prisma.passwordResetToken.create({
+      data: { userId: user.id, tokenHash: sha256(token), expiresAt, ipAddress: meta.ip || null },
+    }),
+  ]);
+
+  await queueEmailToUser(user.id, 'PASSWORD_RESET', ({ name, companyName }) =>
+    passwordResetEmail({
+      companyName,
+      name,
+      url: appUrl(`/reset-password?token=${encodeURIComponent(token)}`),
+      minutes: env.PASSWORD_RESET_TTL_MINUTES,
+    }),
+  );
+
+  await recordAudit({
+    userId: user.id,
+    userEmail: user.email,
+    action: AuditAction.PASSWORD_RESET,
+    entity: 'User',
+    entityId: user.id,
+    meta,
+    newValue: { event: 'RESET_REQUESTED' },
+  });
+}
+
+export async function resetPassword(payload: ResetPasswordBody, meta: RequestMeta): Promise<void> {
+  const record = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash: sha256(payload.token) },
+    select: { id: true, userId: true, expiresAt: true, usedAt: true, user: { select: { email: true, status: true } } },
+  });
+
+  if (!record || record.usedAt || record.expiresAt.getTime() < Date.now() || record.user.status !== 'ACTIVE') {
+    throw ApiError.unprocessable('This reset link is invalid or has expired. Request a new one.');
+  }
+
+  const passwordHash = await hashPassword(payload.newPassword);
+  const now = new Date();
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: record.userId },
+      data: {
+        passwordHash,
+        passwordChangedAt: now,
+        mustChangePassword: false,
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        tokenVersion: { increment: 1 },
+      },
+    }),
+    prisma.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: now } }),
+    prisma.refreshToken.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
+
+  await recordAudit({
+    userId: record.userId,
+    userEmail: record.user.email,
+    action: AuditAction.PASSWORD_RESET,
+    entity: 'User',
+    entityId: record.userId,
+    meta,
+    newValue: { event: 'RESET_COMPLETED' },
+  });
+
+  await queueEmailToUser(record.userId, 'PASSWORD_CHANGED', ({ name, companyName }) =>
+    passwordChangedEmail({
+      companyName,
+      name,
+      when: new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: env.ATTENDANCE_TIMEZONE }).format(now),
+    }),
+  );
 }

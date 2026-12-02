@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/components/routing/ProtectedRoute';
 import { useAuthStore } from '@/stores/auth.store';
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/auth/PasswordResetPages';
 import { AuditLogsPage } from '@/pages/audit/AuditLogsPage';
 import { PayrollRunsPage } from '@/pages/payroll/PayrollRunsPage';
 import { PayslipPrintPage } from '@/pages/payroll/PayslipPrintPage';
@@ -61,6 +62,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       <Route
         path="/change-password"

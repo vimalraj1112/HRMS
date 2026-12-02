@@ -4,6 +4,8 @@ import { logger } from '../../config/logger';
 import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
+import { queueEmailToUser, shouldEmailAlerts } from '../email/email.service';
+import { notificationEmail } from '../email/email.templates';
 import type { ListNotificationsQuery } from './notifications.validator';
 
 const NOTIFICATION_SELECT = {
@@ -52,6 +54,17 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
     });
   } catch (error) {
     logger.error({ err: error, title: input.title }, 'Failed to record notification');
+  }
+
+  // When an admin has turned on email alerts, every notification is also emailed.
+  try {
+    if (await shouldEmailAlerts()) {
+      await queueEmailToUser(input.userId, 'NOTIFICATION', ({ name, companyName }) =>
+        notificationEmail({ companyName, name, title: input.title, message: input.message, link: input.link }),
+      );
+    }
+  } catch (error) {
+    logger.error({ err: error, title: input.title }, 'Failed to email notification');
   }
 }
 

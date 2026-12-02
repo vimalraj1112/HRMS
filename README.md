@@ -144,7 +144,7 @@ Authorization is enforced server-side on every endpoint; the client only hides U
 - A single logout cannot retract an already-issued access token; the client discards it at once and the server rejects it after `JWT_ACCESS_TTL` (15 minutes by default).
 - `POST /auth/change-password` requires the current password, a policy-compliant new password, and a matching confirmation.
 - Repeated failed logins lock the account for `LOGIN_LOCK_MINUTES`; every authentication event is written to the audit log.
-- Forgot/reset-password email delivery is deferred until SMTP credentials are configured. Administrators can issue a one-time password from the user management endpoints.
+- Email delivery (SMTP or Brevo) is configured by an admin under Settings → Email delivery. Once it is on, employees can reset their own password from the login page and in-app alerts are also emailed. Administrators can still issue a one-time password from the user management endpoints.
 
 ### User management endpoints
 

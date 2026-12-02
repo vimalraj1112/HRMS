@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
+import { EmailSettingsCard } from '@/components/settings/EmailSettingsCard';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -287,6 +288,8 @@ export function SettingsPage() {
           ) : null}
         </Card>
       )}
+
+      {canManage ? <EmailSettingsCard /> : null}
     </>
   );
 }

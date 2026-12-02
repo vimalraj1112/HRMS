@@ -16,7 +16,7 @@ Three gaps keep it from being "market-ready":
 
 1. ~~**Attendance relies on typed-in times.**~~ Employees could mark today themselves, but they typed their own check-in time, so it worked on trust. **Done:** server-timed self clock-in/out shipped after this review (see the roadmap).
 2. ~~**Payroll does not calculate statutory deductions.**~~ **Done:** a statutory engine now calculates PF, ESI, professional tax and TDS (new regime) by rule (see the roadmap).
-3. **The system never sends email.** SMTP settings exist in `server/src/config/env.ts`, but nothing uses them. So there are no emailed payslips, approval alerts or password reset.
+3. ~~**The system never sends email.**~~ **Done:** admins can now choose SMTP or Brevo in Settings. Alerts are emailed and employees can reset their own password (see the roadmap).
 
 Fixing these three would move it from "good internal tool" to "credible product".
 
@@ -33,7 +33,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Performance | Goals, KPIs, quarterly/half-yearly/annual reviews | Useful | **Basic.** Missing: 360° feedback, self-appraisal cycles, rating calibration, pay-revision link |
 | Documents | Upload, verify, download (Aadhaar, PAN, certificates…) | Essential | **On par.** Missing: expiry reminders, generated letters |
 | Assets | IT inventory, assignments, "My assets" | Useful | **Ahead of** several SMB tools that lack this |
-| Announcements and notifications | Targeted announcements, read tracking, in-app bell | Useful | **Behind** without email, push or Slack/Teams delivery |
+| Announcements and notifications | Targeted announcements, read tracking, in-app bell, email copies of alerts | Useful | **Closer.** Email done; push and Slack/Teams delivery still missing |
 | Reports | Overview, headcount, attendance, leave, payroll; CSV export | Essential | **Fair.** No custom report builder, scheduled reports or Excel export (although `exceljs` is already a dependency) |
 | Users, roles, audit, settings | 7 fixed roles, audit trail, branding/settings | Essential | **Good** audit trail. Roles are fixed; the market offers custom roles |
 | Help Center | Role-aware FAQs and workflow guides, Ctrl+K search | Nice to have | **Ahead of** most in-house tools |
@@ -57,11 +57,12 @@ The roadmap is ordered by business value per unit of effort.
    - TDS under the new regime: projected for the year, 87A rebate with marginal relief, surcharge and cess, spread over the remaining months.
    - Payroll calculates on earned (after loss-of-pay) wages. Payslips store employer contributions and the full working, and salary structures preview it live.
    - *Still to do:* the old regime with investment declarations, income from a previous employer, PF ECR and ESI return files, Form 16, and rates editable in Settings (they are in code today).
-3. **Email delivery:** wire up the existing SMTP config with a job queue. Redis (`ioredis`) is already a dependency. Use it for:
-   - leave and approval alerts
-   - payslip-ready notices with the PDF attached
-   - interview invitations
-   - a **self-service "Forgot password"** flow (today only an admin can reset passwords)
+3. **Email delivery.** ✅ *Done.*
+   - Admins choose Off, SMTP or Brevo under Settings → Email delivery, with a test send and a delivery log. Secrets are encrypted at rest.
+   - Every in-app alert (leave, payslip-ready, attendance corrections and so on) can also be emailed.
+   - A self-service "Forgot password" flow uses single-use, 30-minute links, with a confirmation email afterwards.
+   - Failed emails are retried 3 times, and queued emails survive a restart.
+   - *Still to do:* attaching the payslip PDF, per-user email preferences, and calendar invitations for interviews.
 4. **Shifts and work schedules:** shift timings, grace period, automatic "Late" and "Half day" from clock times, weekly-off patterns per team.
 5. **Bulk import:** Excel/CSV import for employees, opening leave balances and attendance (biometric exports). Onboarding a real company without this means typing every record by hand.
 
@@ -89,7 +90,6 @@ The roadmap is ordered by business value per unit of effort.
 - **Unfinished page:** `/leaves` still renders a placeholder page (`client/src/App.tsx:471`).
 - **Excel export:** reports export only CSV/JSON. `exceljs` is installed and could provide `.xlsx`.
 - **Attendance source labels:** these show as raw codes (`MANUAL`, `SYSTEM`) rather than readable labels.
-- **Password reset:** the login page says "contact HR Admin" because there is no email reset.
 - **Dark mode:** not available.
 
 ## Summary
@@ -104,6 +104,6 @@ The roadmap is ordered by business value per unit of effort.
 | Performance | ★★★☆☆ | Goals and reviews; no 360° |
 | Security and audit | ★★★★☆ | Strong base; add SSO/2FA |
 | UX and help | ★★★★☆ | Clean, consistent, role-aware help |
-| Integrations and notifications | ★☆☆☆☆ | In-app only |
+| Integrations and notifications | ★★☆☆☆ | In-app and email (SMTP or Brevo); no Slack, Teams or calendar yet |
 
-**Recommendation:** with self clock-in and statutory payroll done, build email delivery (Priority 1, item 3) next. They are the features a buyer checks first in a demo, and the data model already supports most of the work.
+**Recommendation:** Priority 1 items 1–3 (self clock-in, statutory payroll, email) are done. Next, build shifts and work schedules (item 4) and bulk import (item 5): they are what a real company needs on day one.

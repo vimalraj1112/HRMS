@@ -148,9 +148,23 @@ export const HELP_FAQS: HelpFaq[] = [
     category: 'account',
     question: 'I forgot my password. What should I do?',
     answer: [
-      'Ask an HR Admin or Super Admin to reset it from Users & Roles. They will issue a one-time password and you will be asked to set your own on the next sign-in.',
-      'Self-service password reset by email is switched off until the company mail server is configured.',
+      'On the sign-in page, choose "Forgot password?", enter your work email and open the link we send you. The link works once and expires after 30 minutes. After you choose a new password you are signed out everywhere and receive a confirmation email.',
+      'If the sign-in page only shows a note instead of a link, email delivery is not set up yet. Ask an HR Admin or Super Admin to reset it from Users & Roles; they will issue a one-time password and you will set your own on the next sign-in.',
     ],
+    links: [{ label: 'Forgot password', to: '/forgot-password' }],
+  },
+  {
+    id: 'email-setup',
+    category: 'admin',
+    question: 'How do I set up email (SMTP or Brevo)?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN'],
+    answer: [
+      '1. Open Settings → Email delivery and choose SMTP server or Brevo.',
+      '2. SMTP: enter the host, port and encryption (STARTTLS on 587 or SSL on 465), plus the username and password. For Google Workspace or Microsoft 365, create an app password. Brevo: paste an API key from SMTP & API → API keys, and use a sender address verified in Brevo.',
+      '3. Enter the sender name and email, save, then use "Send test" to confirm delivery.',
+      'Passwords and API keys are stored encrypted and are never shown again; leave the field blank when saving to keep the current one. "Email in-app alerts" also emails every notification. Recent emails shows what was delivered, and failed emails are retried automatically up to 3 times.',
+    ],
+    links: [{ label: 'Settings', to: '/settings' }],
   },
   {
     id: 'locked-out',

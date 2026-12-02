@@ -33,3 +33,16 @@ export async function logoutAllRequest(): Promise<void> {
 export async function changePasswordRequest(input: ChangePasswordInput): Promise<void> {
   await api.post('/auth/change-password', input);
 }
+
+export async function passwordResetAvailableRequest(): Promise<{ enabled: boolean }> {
+  const response = await api.get<ApiSuccess<{ enabled: boolean }>>('/auth/password-reset/available');
+  return response.data.data;
+}
+
+export async function forgotPasswordRequest(email: string): Promise<void> {
+  await api.post('/auth/forgot-password', { email });
+}
+
+export async function resetPasswordRequest(input: { token: string; newPassword: string; confirmPassword: string }): Promise<void> {
+  await api.post('/auth/reset-password', input);
+}

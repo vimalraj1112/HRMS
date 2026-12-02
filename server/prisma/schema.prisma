@@ -332,26 +332,27 @@ model User {
   createdAt           DateTime   @default(now()) @map("created_at")
   updatedAt           DateTime   @updatedAt @map("updated_at")
 
-  employee                Employee?          @relation("UserEmployee", fields: [employeeId], references: [id], onDelete: SetNull)
+  employee                Employee?            @relation("UserEmployee", fields: [employeeId], references: [id], onDelete: SetNull)
   refreshTokens           RefreshToken[]
   auditLogs               AuditLog[]
-  uploadedDocs            EmployeeDocument[] @relation("DocumentUploadedBy")
-  verifiedDocs            EmployeeDocument[] @relation("DocumentVerifiedBy")
+  uploadedDocs            EmployeeDocument[]   @relation("DocumentUploadedBy")
+  verifiedDocs            EmployeeDocument[]   @relation("DocumentVerifiedBy")
   notifications           Notification[]
   announcementReads       AnnouncementRead[]
-  createdAnnouncements    Announcement[]     @relation("AnnouncementCreatedBy")
-  createdSalaryStructures SalaryStructure[]  @relation("SalaryCreatedBy")
-  processedPayrollRuns    PayrollRun[]       @relation("PayrollProcessedBy")
-  generatedPayslips       Payslip[]          @relation("PayslipGeneratedBy")
-  hrApprovedLeaves        LeaveRequest[]     @relation("LeaveHrApprover")
-  createdJobs             JobOpening[]       @relation("JobCreatedBy")
-  createdCandidates       Candidate[]        @relation("CandidateCreatedBy")
-  createdOffers           Offer[]            @relation("OfferCreatedBy")
-  createdGoals            Goal[]             @relation("GoalCreatedBy")
-  createdAssets           Asset[]            @relation("AssetCreatedBy")
-  issuedAssetAssignments  AssetAssignment[]  @relation("AssetAssignmentAssignedBy")
-  closedAssetAssignments  AssetAssignment[]  @relation("AssetAssignmentReturnedBy")
-  updatedSettings         SystemSetting[]    @relation("SettingUpdatedBy")
+  createdAnnouncements    Announcement[]       @relation("AnnouncementCreatedBy")
+  createdSalaryStructures SalaryStructure[]    @relation("SalaryCreatedBy")
+  processedPayrollRuns    PayrollRun[]         @relation("PayrollProcessedBy")
+  generatedPayslips       Payslip[]            @relation("PayslipGeneratedBy")
+  hrApprovedLeaves        LeaveRequest[]       @relation("LeaveHrApprover")
+  createdJobs             JobOpening[]         @relation("JobCreatedBy")
+  createdCandidates       Candidate[]          @relation("CandidateCreatedBy")
+  createdOffers           Offer[]              @relation("OfferCreatedBy")
+  createdGoals            Goal[]               @relation("GoalCreatedBy")
+  createdAssets           Asset[]              @relation("AssetCreatedBy")
+  issuedAssetAssignments  AssetAssignment[]    @relation("AssetAssignmentAssignedBy")
+  closedAssetAssignments  AssetAssignment[]    @relation("AssetAssignmentReturnedBy")
+  updatedSettings         SystemSetting[]      @relation("SettingUpdatedBy")
+  passwordResetTokens     PasswordResetToken[]
 
   @@index([role])
   @@index([status])
@@ -1123,4 +1124,76 @@ model SystemSetting {
   updatedBy User? @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("system_settings")
+}
+
+enum EmailProvider {
+  DISABLED
+  SMTP
+  BREVO
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+/// Single-row outgoing email configuration, managed from Settings. Secrets are encrypted at rest.
+model EmailConfig {
+  id              String        @id @default("default") @db.VarChar(20)
+  provider        EmailProvider @default(DISABLED)
+  fromName        String        @default("") @map("from_name") @db.VarChar(120)
+  fromEmail       String        @default("") @map("from_email") @db.VarChar(160)
+  replyTo         String?       @map("reply_to") @db.VarChar(160)
+  smtpHost        String?       @map("smtp_host") @db.VarChar(255)
+  smtpPort        Int?          @map("smtp_port")
+  smtpSecure      Boolean       @default(false) @map("smtp_secure")
+  smtpUser        String?       @map("smtp_user") @db.VarChar(255)
+  smtpPasswordEnc String?       @map("smtp_password_enc") @db.Text
+  brevoApiKeyEnc  String?       @map("brevo_api_key_enc") @db.Text
+  /// Email every in-app notification (leave decisions, payslips, attendance changes...).
+  notifyOnAlerts  Boolean       @default(true) @map("notify_on_alerts")
+  updatedById     String?       @map("updated_by_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  @@map("email_config")
+}
+
+/// One row per outgoing email. Bodies are kept only until the email is sent.
+model EmailLog {
+  id                String        @id @default(uuid()) @db.Uuid
+  toEmail           String        @map("to_email") @db.VarChar(160)
+  toName            String?       @map("to_name") @db.VarChar(160)
+  subject           String        @db.VarChar(200)
+  category          String        @db.VarChar(40)
+  htmlBody          String?       @map("html_body") @db.Text
+  textBody          String?       @map("text_body") @db.Text
+  status            EmailStatus   @default(QUEUED)
+  provider          EmailProvider
+  attempts          Int           @default(0)
+  error             String?       @db.VarChar(500)
+  providerMessageId String?       @map("provider_message_id") @db.VarChar(255)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  sentAt            DateTime?     @map("sent_at")
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_logs")
+}
+
+/// Self-service password reset links. Only a SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  ipAddress String?   @map("ip_address") @db.VarChar(64)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }

@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowRight, CalendarCheck, Eye, EyeOff, Lock, Mail, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -11,7 +11,7 @@ import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { Input } from '@/components/ui/Input';
 import { toMessage } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
-import { loginRequest } from '@/services/auth.service';
+import { loginRequest, passwordResetAvailableRequest } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
 
 const loginSchema = z.object({
@@ -28,6 +28,13 @@ export function LoginPage() {
   const mustChangePassword = useAuthStore((state) => state.user?.mustChangePassword ?? false);
   const setSession = useAuthStore((state) => state.setSession);
   const [showPassword, setShowPassword] = useState(false);
+  // Self-service reset is offered only when an admin has set up email delivery.
+  const resetAvailable = useQuery({
+    queryKey: ['auth', 'password-reset-available'],
+    queryFn: passwordResetAvailableRequest,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -172,14 +179,20 @@ export function LoginPage() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <details className="group mt-2 text-xs text-slate-500">
-                <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-brand-600 hover:text-brand-700">
+              {resetAvailable.data?.enabled ? (
+                <Link to="/forgot-password" className="mt-2 inline-block text-xs font-medium text-brand-600 hover:text-brand-700">
                   Forgot password?
-                </summary>
-                <p className="mt-1.5 rounded-lg bg-slate-100 px-3 py-2 leading-relaxed text-slate-600">
-                  Ask your HR Admin to issue a one-time password from Users &amp; Roles. You will set your own password at your next sign-in.
-                </p>
-              </details>
+                </Link>
+              ) : (
+                <details className="group mt-2 text-xs text-slate-500">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-brand-600 hover:text-brand-700">
+                    Forgot password?
+                  </summary>
+                  <p className="mt-1.5 rounded-lg bg-slate-100 px-3 py-2 leading-relaxed text-slate-600">
+                    Ask your HR Admin to issue a one-time password from Users &amp; Roles. You will set your own password at your next sign-in.
+                  </p>
+                </details>
+              )}
             </div>
 
             <Button type="submit" block size="lg" isLoading={loginMutation.isPending} rightIcon={<ArrowRight className="h-4 w-4" />}>

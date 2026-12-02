@@ -85,12 +85,16 @@ const envSchema = z
     PAYROLL_PT_STATE: z.enum(['KA', 'MH', 'TS', 'AP', 'WB', 'GJ', 'NONE']).default('KA'),
     PAYROLL_PF_CAP_AT_CEILING: booleanish.default(true),
 
-    SMTP_HOST: z.string().optional().default(''),
-    SMTP_PORT: z.coerce.number().int().positive().default(587),
-    SMTP_SECURE: booleanish.default(false),
-    SMTP_USER: z.string().optional().default(''),
-    SMTP_PASSWORD: z.string().optional().default(''),
-    MAIL_FROM: z.string().default('SuperLink HRMS <no-reply@superlinkitservices.com>'),
+    /** Public address of the web app, used for links in emails (password reset, notifications). */
+    APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+    /**
+     * Key for encrypting secrets stored in the database (SMTP password, Brevo API key).
+     * Falls back to a key derived from JWT_SECRET; set it explicitly in production so
+     * rotating JWT secrets does not make stored secrets unreadable.
+     */
+    SETTINGS_ENCRYPTION_KEY: z.string().optional().default(''),
+    PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+
 
     SEED_SUPER_ADMIN_EMAIL: z.string().email().default('superadmin@superlink.local'),
     SEED_SUPER_ADMIN_PASSWORD: z.string().min(8).default('ChangeMe@123'),
