@@ -21,6 +21,7 @@ import { EmployeeDetailPage } from '@/pages/employees/EmployeeDetailPage';
 import { EmployeesPage } from '@/pages/employees/EmployeesPage';
 import { MyProfilePage } from '@/pages/employees/MyProfilePage';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
+import { HelpCenterPage } from '@/pages/help/HelpCenterPage';
 import { HolidaysPage } from '@/pages/holidays/HolidaysPage';
 import { InventoryPage } from '@/pages/inventory/InventoryPage';
 import { MyAssetsPage } from '@/pages/inventory/MyAssetsPage';
@@ -468,6 +469,17 @@ export default function App() {
           <ProtectedRoute>
             <Shell>
               <PlaceholderPage path="/leaves" />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute>
+            <Shell>
+              <HelpCenterPage />
             </Shell>
           </ProtectedRoute>
         }

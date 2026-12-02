@@ -1,28 +1,42 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { cn, humanize } from '@/lib/utils';
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium', {
-  variants: {
-    tone: {
-      neutral: 'bg-slate-100 text-slate-700',
-      success: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20',
-      warning: 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20',
-      danger: 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20',
-      info: 'bg-brand-50 text-brand-700 ring-1 ring-brand-600/20',
-      purple: 'bg-violet-50 text-violet-700 ring-1 ring-violet-600/20',
+const badgeVariants = cva(
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+  {
+    variants: {
+      tone: {
+        neutral: 'bg-slate-50 text-slate-600 ring-slate-500/15',
+        success: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+        warning: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+        danger: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+        info: 'bg-brand-50 text-brand-700 ring-brand-600/20',
+        purple: 'bg-violet-50 text-violet-700 ring-violet-600/20',
+      },
     },
+    defaultVariants: { tone: 'neutral' },
   },
-  defaultVariants: { tone: 'neutral' },
-});
+);
+
+const DOT_BY_TONE: Record<NonNullable<BadgeProps['tone']>, string> = {
+  neutral: 'bg-slate-400',
+  success: 'bg-emerald-500',
+  warning: 'bg-amber-500',
+  danger: 'bg-rose-500',
+  info: 'bg-brand-500',
+  purple: 'bg-violet-500',
+};
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement>, VariantProps<typeof badgeVariants> {
   children: ReactNode;
+  dot?: boolean;
 }
 
-export function Badge({ className, tone, children, ...props }: BadgeProps) {
+export function Badge({ className, tone, dot = false, children, ...props }: BadgeProps) {
   return (
     <span className={cn(badgeVariants({ tone }), className)} {...props}>
+      {dot ? <span className={cn('h-1.5 w-1.5 rounded-full', DOT_BY_TONE[tone ?? 'neutral'])} aria-hidden /> : null}
       {children}
     </span>
   );
@@ -58,8 +72,8 @@ const TONE_BY_STATUS: Record<string, BadgeProps['tone']> = {
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   return (
-    <Badge tone={TONE_BY_STATUS[status] ?? 'neutral'} className={className}>
-      {status.replace(/_/g, ' ')}
+    <Badge tone={TONE_BY_STATUS[status] ?? 'neutral'} dot className={className}>
+      {humanize(status)}
     </Badge>
   );
 }

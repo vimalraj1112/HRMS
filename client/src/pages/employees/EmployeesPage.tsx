@@ -15,7 +15,7 @@ import { listEmployees } from '@/services/employee.service';
 import { listDepartments } from '@/services/organization.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmployeeStatus, type EmployeeSummary, type EmploymentType } from '@/types/hr';
-import { formatDate, fullName, initials } from '@/lib/utils';
+import { formatDate, fullName, initials, humanize } from '@/lib/utils';
 
 const SORTABLE = [
   { value: 'employeeCode', label: 'Employee code' },
@@ -108,7 +108,7 @@ export function EmployeesPage() {
       key: 'employmentType',
       header: 'Type',
       render: (row) => (
-        <Badge tone="info">{row.employmentType.replace(/_/g, ' ').toLowerCase()}</Badge>
+        <Badge tone="info">{humanize(row.employmentType)}</Badge>
       ),
     },
     {

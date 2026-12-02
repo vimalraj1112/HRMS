@@ -1,0 +1,616 @@
+import {
+  Banknote,
+  BookOpen,
+  Briefcase,
+  CalendarCheck,
+  CalendarDays,
+  FileText,
+  KeyRound,
+  Megaphone,
+  Package,
+  Rocket,
+  ShieldCheck,
+  Target,
+  type LucideIcon,
+} from 'lucide-react';
+import type { Role } from '@/types/api';
+
+/**
+ * Help Center content. Every answer describes behaviour the API actually enforces,
+ * so keep it in step with the server rules (see README "API conventions" sections).
+ */
+
+export type HelpCategoryId =
+  | 'getting-started'
+  | 'account'
+  | 'attendance'
+  | 'leave'
+  | 'payroll'
+  | 'documents'
+  | 'assets'
+  | 'recruitment'
+  | 'performance'
+  | 'communication'
+  | 'admin';
+
+export interface HelpCategory {
+  id: HelpCategoryId;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+}
+
+export interface HelpLink {
+  label: string;
+  to: string;
+}
+
+export interface HelpFaq {
+  id: string;
+  category: HelpCategoryId;
+  question: string;
+  /** Paragraphs. A paragraph starting with "1." etc. is rendered as part of a numbered list. */
+  answer: string[];
+  /** Roles this answer is most relevant to. Omit for everyone. */
+  roles?: Role[];
+  links?: HelpLink[];
+}
+
+export interface WorkflowStep {
+  actor: string;
+  action: string;
+  to?: string;
+}
+
+export interface HelpWorkflow {
+  id: string;
+  title: string;
+  summary: string;
+  icon: LucideIcon;
+  roles?: Role[];
+  steps: WorkflowStep[];
+}
+
+const HR: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'];
+const APPROVERS: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'];
+const FINANCE: Role[] = ['SUPER_ADMIN', 'FINANCE'];
+const TALENT: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'];
+
+export const HELP_CATEGORIES: HelpCategory[] = [
+  { id: 'getting-started', title: 'Getting started', description: 'First sign-in, navigation and roles.', icon: Rocket },
+  { id: 'account', title: 'Account & security', description: 'Passwords, sessions and lockouts.', icon: KeyRound },
+  { id: 'attendance', title: 'Attendance & timesheets', description: 'Marking days and weekly hours.', icon: CalendarCheck },
+  { id: 'leave', title: 'Leave & holidays', description: 'Applying, approvals and balances.', icon: CalendarDays },
+  { id: 'payroll', title: 'Payroll & payslips', description: 'Salary, monthly runs and payslips.', icon: Banknote },
+  { id: 'documents', title: 'Profile & documents', description: 'Your details and uploaded records.', icon: FileText },
+  { id: 'assets', title: 'Company assets', description: 'Equipment issued to employees.', icon: Package },
+  { id: 'recruitment', title: 'Recruitment', description: 'Jobs, candidates, interviews and offers.', icon: Briefcase },
+  { id: 'performance', title: 'Performance', description: 'Goals, KPIs and reviews.', icon: Target },
+  { id: 'communication', title: 'Announcements & alerts', description: 'Company news and notifications.', icon: Megaphone },
+  { id: 'admin', title: 'Administration', description: 'Users, reports, audit and settings.', icon: ShieldCheck },
+];
+
+export const HELP_FAQS: HelpFaq[] = [
+  // ── Getting started ────────────────────────────────────────
+  {
+    id: 'what-can-i-see',
+    category: 'getting-started',
+    question: 'Why do I see different menu items from my colleague?',
+    answer: [
+      'The menu is built from your role. There are seven roles: Super Admin, HR Admin, HR Manager, Manager, Finance, Recruiter and Employee.',
+      'Everyone gets the self-service pages (profile, attendance, timesheet, leave, payslips, documents, assets, goals, announcements). Managers additionally see their team, HR sees the whole organisation, Finance owns payroll, and Recruiters own hiring.',
+      'Permissions are enforced by the server on every request, so hiding a menu item is only a convenience — you cannot reach data your role does not allow by typing a URL.',
+    ],
+  },
+  {
+    id: 'find-a-page',
+    category: 'getting-started',
+    question: 'What is the fastest way to find a page?',
+    answer: [
+      'Press Ctrl + K (⌘ + K on Mac) or click the search box at the top of any page. Type a few letters of a page name — for example "pay" or "leave" — and press Enter to jump there.',
+      'The same search also finds questions from this Help Center.',
+      'Sidebar groups can be collapsed by clicking their heading; your choice is remembered on this device.',
+    ],
+  },
+  {
+    id: 'first-sign-in',
+    category: 'getting-started',
+    question: 'I was asked to change my password right after signing in. Is that normal?',
+    answer: [
+      'Yes. Accounts created by an administrator, and accounts whose password was reset by an administrator, receive a one-time password. You must choose your own password before you can use the rest of the system.',
+      'Your new password must meet the password policy shown on the form and must be entered twice.',
+    ],
+    links: [{ label: 'Change password', to: '/change-password' }],
+  },
+  {
+    id: 'dashboard',
+    category: 'getting-started',
+    question: 'What does the dashboard show?',
+    answer: [
+      'The dashboard is shaped to your role. Employees see their own attendance, leave, documents and latest payslip. Managers and HR also see team and organisation figures, a "Needs attention" list (leave awaiting approval, documents awaiting verification or expiring soon), and — when permitted — payroll and recruitment summaries.',
+    ],
+    links: [{ label: 'Open dashboard', to: '/dashboard' }],
+  },
+
+  // ── Account & security ────────────────────────────────────
+  {
+    id: 'change-password',
+    category: 'account',
+    question: 'How do I change my password?',
+    answer: [
+      'Open the account menu (your initials, top right) and choose "Change password". Enter your current password, then the new one twice.',
+      'For security, changing your password ends every session — including the current one — so you will sign in again with the new password.',
+    ],
+    links: [{ label: 'Change password', to: '/change-password' }],
+  },
+  {
+    id: 'forgot-password',
+    category: 'account',
+    question: 'I forgot my password. What should I do?',
+    answer: [
+      'Ask an HR Admin or Super Admin to reset it from Users & Roles. They will issue a one-time password and you will be asked to set your own on the next sign-in.',
+      'Self-service password reset by email is switched off until the company mail server is configured.',
+    ],
+  },
+  {
+    id: 'locked-out',
+    category: 'account',
+    question: 'My account says it is locked. Why?',
+    answer: [
+      'After several failed sign-in attempts in a row the account is locked for a short period (15 minutes by default) to protect it from guessing attacks. Wait and try again, or ask an administrator to reset your password.',
+      'For security the sign-in page never says whether the email or the password was wrong.',
+    ],
+  },
+  {
+    id: 'session-expired',
+    category: 'account',
+    question: 'Why was I signed out?',
+    answer: [
+      'Sessions renew automatically while you work. You will be signed out if you choose "Sign out", if your password is changed or reset, or if your account is suspended. "Sign out of all devices" ends every session at once.',
+    ],
+  },
+
+  // ── Attendance & timesheets ───────────────────────────────
+  {
+    id: 'mark-attendance',
+    category: 'attendance',
+    question: 'How do I mark my attendance?',
+    answer: [
+      '1. Open My Attendance.',
+      '2. Choose Present, Late or Half day and enter your check-in time (check-out is optional).',
+      '3. Save. You can only mark today, and only once.',
+      'If a record already exists for today, or today is covered by approved leave, a holiday or a week-off, the system will refuse the entry. Ask HR to correct it instead.',
+    ],
+    links: [{ label: 'My Attendance', to: '/attendance/my' }],
+  },
+  {
+    id: 'wrong-attendance',
+    category: 'attendance',
+    question: 'I marked the wrong time or forgot a day. How is it fixed?',
+    answer: [
+      'Employees cannot edit past days. HR records or corrects attendance from the Attendance page using the employee picker; every correction stores who made it and you receive a notification.',
+    ],
+    links: [{ label: 'Attendance (HR)', to: '/attendance' }],
+  },
+  {
+    id: 'timesheet-hours',
+    category: 'attendance',
+    question: 'How is my weekly timesheet calculated?',
+    answer: [
+      'Timesheets run Monday to Sunday and are built from attendance — there is nothing to fill in separately. The standard week is 45 hours: 8 hours Monday to Friday and 5 hours on Saturday.',
+      'Hours come from check-in and check-out times. Approved leave and holidays are credited automatically. Days with no attendance show as unmarked.',
+      'Managers, HR and Finance can view and print timesheets for the people they are responsible for.',
+    ],
+    links: [
+      { label: 'My Timesheet', to: '/timesheets/my' },
+      { label: 'All timesheets', to: '/timesheets' },
+    ],
+  },
+  {
+    id: 'team-attendance',
+    category: 'attendance',
+    question: 'Where do managers see their team’s attendance?',
+    roles: APPROVERS,
+    answer: ['Team Attendance lists your direct reports only. HR roles see every employee from the Attendance page and can filter by employee, date range and status.'],
+    links: [{ label: 'Team Attendance', to: '/attendance/team' }],
+  },
+
+  // ── Leave & holidays ──────────────────────────────────────
+  {
+    id: 'apply-leave',
+    category: 'leave',
+    question: 'How do I apply for leave?',
+    answer: [
+      '1. Open My Leaves and choose "Apply for leave".',
+      '2. Pick the leave type, start and end date, and add a reason.',
+      '3. Submit. Your manager is notified straight away.',
+      'Rules checked on submit: the leave must start in the future, stay inside one calendar year, respect the leave type’s minimum notice, and must not overlap another request. Weekends and company holidays are not counted as leave days.',
+    ],
+    links: [{ label: 'My Leaves', to: '/leaves/my' }],
+  },
+  {
+    id: 'leave-approval-flow',
+    category: 'leave',
+    question: 'Who approves my leave, and in what order?',
+    answer: [
+      'Approval has two stages: first your reporting manager, then HR. HR can override the manager stage when needed. Nobody can approve their own request.',
+      'When HR gives the final approval, the days move from "pending" to "used" in your balance and your attendance is marked On leave for those days. You are notified of every decision.',
+    ],
+    links: [{ label: 'Leave Requests', to: '/leaves/requests' }],
+  },
+  {
+    id: 'approve-leave',
+    category: 'leave',
+    question: 'How do I approve or reject a leave request?',
+    roles: APPROVERS,
+    answer: [
+      'Open Leave Requests. Requests waiting for your stage are listed for action. Open a request, review the dates and balance, and choose Approve or Reject (a reason is expected when rejecting).',
+      'Managers act on their direct reports; HR acts on the second stage for everyone.',
+    ],
+    links: [{ label: 'Leave Requests', to: '/leaves/requests' }],
+  },
+  {
+    id: 'leave-balance',
+    category: 'leave',
+    question: 'How is my available leave balance worked out?',
+    answer: [
+      'Available = allocated + carried forward − used − pending.',
+      'Pending days are reserved as soon as you apply, so you cannot double-book them. Rejecting or cancelling a request releases the reservation.',
+    ],
+    links: [{ label: 'My Leaves', to: '/leaves/my' }],
+  },
+  {
+    id: 'cancel-leave',
+    category: 'leave',
+    question: 'Can I cancel a leave request?',
+    answer: ['Yes. Open the request from My Leaves and choose Cancel. HR can also cancel on your behalf; you will be notified if they do. Cancelling releases the reserved days back to your balance.'],
+  },
+  {
+    id: 'leave-year-end',
+    category: 'leave',
+    question: 'What happens to unused leave at year end?',
+    roles: HR,
+    answer: [
+      'HR runs the rollover from Leave Balances. It creates next year’s balance for every active employee and leave type and carries forward unused days up to each leave type’s carry-forward limit. Running it twice is safe — it never reduces a larger grant that already exists.',
+      'HR can also grant or correct an individual balance, as long as the new allocation still covers days already used or pending.',
+    ],
+    links: [{ label: 'Leave Balances', to: '/leaves/balances' }],
+  },
+  {
+    id: 'holidays',
+    category: 'leave',
+    question: 'Where can I see company holidays?',
+    answer: ['Open Holidays for this year’s and next year’s list. Active holidays are excluded from leave and payroll working-day counts automatically. HR maintains the list.'],
+    links: [{ label: 'Holidays', to: '/holidays' }],
+  },
+
+  // ── Payroll ───────────────────────────────────────────────
+  {
+    id: 'download-payslip',
+    category: 'payroll',
+    question: 'How do I view or download my payslip?',
+    answer: [
+      'Open My Payslips, find the month, and choose Print or Download PDF. You only ever see your own payslips.',
+      'A notification is sent to everyone when a month’s payroll has been processed.',
+    ],
+    links: [{ label: 'My Payslips', to: '/payroll/payslips' }],
+  },
+  {
+    id: 'payslip-lop',
+    category: 'payroll',
+    question: 'Why is there a loss-of-pay deduction on my payslip?',
+    answer: [
+      'Payroll counts the working days in the month (weekends and holidays excluded). Approved leave is paid. Any working day that is absent or has no attendance record is loss of pay, calculated as gross salary ÷ working days for each such day.',
+      'If a day is wrong, ask HR to correct your attendance before the month is locked.',
+    ],
+  },
+  {
+    id: 'run-payroll',
+    category: 'payroll',
+    question: 'How do I run payroll for a month?',
+    roles: FINANCE,
+    answer: [
+      '1. Make sure every employee has an active salary structure (Salary Structures).',
+      '2. Make sure attendance for the month is complete and corrected.',
+      '3. Open Payroll Runs and process the month. Only a month that has already ended can be processed.',
+      '4. Review the generated payslips. A run in Draft can be processed again, which regenerates every payslip for that month.',
+      '5. Lock the run. Locking freezes the run and all of its payslips; it cannot be undone.',
+    ],
+    links: [
+      { label: 'Salary Structures', to: '/payroll/salary' },
+      { label: 'Payroll Runs', to: '/payroll' },
+    ],
+  },
+  {
+    id: 'salary-structure',
+    category: 'payroll',
+    question: 'How do salary structures and revisions work?',
+    roles: ['SUPER_ADMIN', 'FINANCE', 'HR_ADMIN'],
+    answer: [
+      'A salary structure is a dated revision. Gross = basic + HRA + transport + medical + other allowance. Net = gross − PF − ESI − professional tax − TDS − other deductions, and deductions may not exceed gross.',
+      'Each employee has at most one open-ended structure: adding a new revision automatically closes the previous one the day before. A revision that has already taken effect or has payslips can only be deactivated, not edited.',
+      'Finance owns compensation. HR Admin can read salaries and payslips but cannot change them.',
+    ],
+    links: [{ label: 'Salary Structures', to: '/payroll/salary' }],
+  },
+
+  // ── Profile & documents ───────────────────────────────────
+  {
+    id: 'update-profile',
+    category: 'documents',
+    question: 'How do I update my phone number or address?',
+    answer: [
+      'Open My Profile. You can edit your own contact details: phone, address, city, state, postal code, emergency contacts and profile photo.',
+      'Employment details (department, designation, manager, salary, statutory IDs and bank details) are maintained by HR — contact them for changes.',
+    ],
+    links: [{ label: 'My Profile', to: '/profile' }],
+  },
+  {
+    id: 'upload-document',
+    category: 'documents',
+    question: 'How do I upload a document such as my PAN or degree certificate?',
+    answer: [
+      '1. Open Documents and choose "Upload document".',
+      '2. Select the document type, give it a title, and attach the file. Add an expiry date for documents like passports.',
+      '3. Upload. HR is notified and will verify it; you are notified when it is verified.',
+      'Accepted formats are PDF, JPG and PNG, up to 10 MB by default.',
+    ],
+    links: [{ label: 'Documents', to: '/documents' }],
+  },
+  {
+    id: 'verify-documents',
+    category: 'documents',
+    question: 'How does HR verify documents?',
+    roles: HR,
+    answer: [
+      'Open Documents and use the Verification and Expiring filters to find work. Open a document, check the file, and choose Verify. You can reopen a verified document if something changes; the employee is notified either way.',
+      'Deleting a document removes the file immediately but keeps its audit history.',
+    ],
+    links: [{ label: 'Documents', to: '/documents' }],
+  },
+
+  // ── Assets ────────────────────────────────────────────────
+  {
+    id: 'my-assets',
+    category: 'assets',
+    question: 'Where can I see the laptop and equipment assigned to me?',
+    answer: ['My Assets lists every item currently issued to you, plus the full hand-over history. Report damage or loss to HR or IT so the asset status can be updated.'],
+    links: [{ label: 'My Assets', to: '/inventory/my' }],
+  },
+  {
+    id: 'manage-assets',
+    category: 'assets',
+    question: 'How do I issue or take back company equipment?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'],
+    answer: [
+      'Open Assets. Add the item once (category, tag, serial number, purchase details). Use Assign to hand it to an employee and Return when it comes back.',
+      'Statuses: Available, Assigned, In repair, Retired and Lost. Every assignment and return is kept in the asset’s history.',
+    ],
+    links: [{ label: 'Assets', to: '/inventory' }],
+  },
+
+  // ── Recruitment ───────────────────────────────────────────
+  {
+    id: 'hiring-pipeline',
+    category: 'recruitment',
+    question: 'What is the hiring workflow from job opening to new employee?',
+    roles: TALENT,
+    answer: [
+      '1. Jobs — create the opening as Draft, then Open it. Jobs can be put On hold or Closed.',
+      '2. Candidates — add applicants against the job and upload their resume. They move through Applied → Screening → Interview → Selected → Offered → Hired (or Rejected / Withdrawn).',
+      '3. Interviews — schedule interviews in the future, then record the outcome and interviewer feedback.',
+      '4. Offers — draft the offer, extend it, and record the candidate’s response.',
+      '5. Hire — create the employee record and link it; hiring produces the employee instead of a duplicate.',
+    ],
+    links: [
+      { label: 'Jobs', to: '/recruitment/jobs' },
+      { label: 'Candidates', to: '/recruitment/candidates' },
+    ],
+  },
+  {
+    id: 'status-refused',
+    category: 'recruitment',
+    question: 'Why can’t I move a candidate or offer to a particular status?',
+    roles: TALENT,
+    answer: [
+      'Jobs, candidates, interviews and offers follow fixed status flows, so only the next sensible steps are allowed (for example, an interview cannot be completed before it is scheduled). A rejection must include a reason.',
+      'A job that still has candidates cannot be deleted, and the same candidate email cannot be added twice.',
+    ],
+  },
+  {
+    id: 'interview-feedback',
+    category: 'recruitment',
+    question: 'How is interview feedback recorded?',
+    roles: TALENT,
+    answer: [
+      'Open Interviews, select the interview and add the feedback with a recommendation: Strong hire, Hire, No hire or Strong no hire. Mark the interview Completed (or Cancelled / No show) once it has happened.',
+      'Interviews can only be scheduled for a future date and time.',
+    ],
+    links: [{ label: 'Interviews', to: '/recruitment/interviews' }],
+  },
+
+  // ── Performance ───────────────────────────────────────────
+  {
+    id: 'set-goals',
+    category: 'performance',
+    question: 'How do I set my goals and KPIs?',
+    answer: [
+      'Open Goals and add a goal (KPI, Development or Project) with a start and due date. Break it into KPIs with weights — the weights for one goal can add up to at most 100.',
+      'Update progress and status (Not started, In progress, Completed, Cancelled) as you go. You only see your own goals; managers see their team’s.',
+    ],
+    links: [{ label: 'Goals', to: '/performance/goals' }],
+  },
+  {
+    id: 'review-cycle',
+    category: 'performance',
+    question: 'How does a performance review work?',
+    answer: [
+      'A manager (or HR) creates a review for a period — quarterly, half-yearly or annual — as a Draft, adds the rating and comments, and Submits it. Submission requires a manager rating.',
+      'The employee then opens Reviews and Acknowledges it. Once acknowledged, the review is locked against further edits.',
+    ],
+    links: [{ label: 'Reviews', to: '/performance/reviews' }],
+  },
+
+  // ── Communication ─────────────────────────────────────────
+  {
+    id: 'notifications',
+    category: 'communication',
+    question: 'What will I be notified about?',
+    answer: [
+      'The bell at the top right shows your notifications: leave decisions and cancellations, attendance corrections made by HR, document verification, payslips being ready, and — for managers — leave applications from your team.',
+      'Open the bell to read them or mark them all as read.',
+    ],
+  },
+  {
+    id: 'announcements',
+    category: 'communication',
+    question: 'Who can see an announcement?',
+    answer: [
+      'Each announcement targets everyone, a role, a department, a designation or a single employee, and you only see the ones meant for you. Unread announcements show a badge in the menu until you open them.',
+      'HR roles create and pin announcements from the Announcements page.',
+    ],
+    links: [{ label: 'Announcements', to: '/announcements' }],
+  },
+
+  // ── Administration ────────────────────────────────────────
+  {
+    id: 'add-employee',
+    category: 'admin',
+    question: 'How do I onboard a new employee?',
+    roles: HR,
+    answer: [
+      '1. Make sure the department and designation exist (Departments, Designations).',
+      '2. Open Employees → "Add employee" and fill in personal, employment and statutory details. An employee code is generated if you leave it blank.',
+      '3. Create their sign-in from Users & Roles with the right role; they receive a one-time password.',
+      '4. Finance adds their salary structure, and HR issues any equipment from Assets.',
+    ],
+    links: [
+      { label: 'Employees', to: '/employees' },
+      { label: 'Users & Roles', to: '/users' },
+    ],
+  },
+  {
+    id: 'offboard',
+    category: 'admin',
+    question: 'An employee is leaving. What should I do?',
+    roles: HR,
+    answer: [
+      'Change the employee’s status to Resigned or Terminated. This also disables their sign-in and ends their sessions. Collect any assigned equipment with Return in Assets.',
+      'Employees can only be deleted once resigned or terminated and only if they have no attendance, leave or payroll history — in practice, keep the record and change the status.',
+    ],
+  },
+  {
+    id: 'roles-management',
+    category: 'admin',
+    question: 'How do I change someone’s role or reset their password?',
+    roles: HR,
+    answer: [
+      'Open Users & Roles, select the user, and change their role, suspend or reactivate them, or issue a one-time password.',
+      'Safeguards: you cannot change your own role or deactivate yourself, and the last active Super Admin cannot be demoted.',
+    ],
+    links: [{ label: 'Users & Roles', to: '/users' }],
+  },
+  {
+    id: 'reports',
+    category: 'admin',
+    question: 'Which reports are available, and can I export them?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'],
+    answer: [
+      'Reports offers Overview, Headcount, Attendance and Leave reports for HR, and a Payroll report for Finance. Each covers the last 30 days by default; change the From and To dates to adjust.',
+      'Every report can be exported to CSV. You can only export the report types your role is allowed to view.',
+    ],
+    links: [{ label: 'Reports', to: '/reports' }],
+  },
+  {
+    id: 'audit',
+    category: 'admin',
+    question: 'How can I see who changed something?',
+    roles: ['SUPER_ADMIN'],
+    answer: [
+      'Audit Logs records sign-ins, password changes, user and employee changes, leave decisions, payroll runs, payslip and document downloads, settings changes, report exports and recruitment transitions — each with the user, IP address and time.',
+      'Filter by action, entity, user or date range. Passwords, tokens and individual salary figures are never stored in the log.',
+    ],
+    links: [{ label: 'Audit Logs', to: '/audit-logs' }],
+  },
+  {
+    id: 'settings',
+    category: 'admin',
+    question: 'Where do I change company-wide settings?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN'],
+    answer: ['Settings holds the company name, default currency, working days per week, weekend days and whether announcements are enabled. Every change is audited.'],
+    links: [{ label: 'Settings', to: '/settings' }],
+  },
+];
+
+export const HELP_WORKFLOWS: HelpWorkflow[] = [
+  {
+    id: 'leave',
+    title: 'Leave request to approval',
+    summary: 'Two-stage approval that updates balances and attendance automatically.',
+    icon: CalendarDays,
+    steps: [
+      { actor: 'Employee', action: 'Applies from My Leaves; days are reserved as pending', to: '/leaves/my' },
+      { actor: 'Manager', action: 'Approves or rejects the first stage in Leave Requests', to: '/leaves/requests' },
+      { actor: 'HR', action: 'Gives final approval (or overrides the manager stage)', to: '/leaves/requests' },
+      { actor: 'System', action: 'Moves days to used, marks attendance On leave, notifies the employee' },
+    ],
+  },
+  {
+    id: 'payroll',
+    title: 'Month-end payroll',
+    summary: 'From attendance to locked payslips.',
+    icon: Banknote,
+    roles: ['SUPER_ADMIN', 'FINANCE', 'HR_ADMIN', 'HR_MANAGER'],
+    steps: [
+      { actor: 'HR', action: 'Corrects any missing or wrong attendance for the month', to: '/attendance' },
+      { actor: 'Finance', action: 'Confirms every employee has an active salary structure', to: '/payroll/salary' },
+      { actor: 'Finance', action: 'Processes the finished month in Payroll Runs and reviews payslips', to: '/payroll' },
+      { actor: 'Finance', action: 'Locks the run — payslips are frozen', to: '/payroll' },
+      { actor: 'Employee', action: 'Is notified and downloads the payslip', to: '/payroll/payslips' },
+    ],
+  },
+  {
+    id: 'hiring',
+    title: 'Hiring a new team member',
+    summary: 'Job opening through to an employee record.',
+    icon: Briefcase,
+    roles: TALENT,
+    steps: [
+      { actor: 'Recruiter', action: 'Creates and opens the job', to: '/recruitment/jobs' },
+      { actor: 'Recruiter', action: 'Adds candidates and uploads resumes', to: '/recruitment/candidates' },
+      { actor: 'Recruiter', action: 'Schedules interviews and records feedback', to: '/recruitment/interviews' },
+      { actor: 'Recruiter', action: 'Extends the offer and records the response', to: '/recruitment/offers' },
+      { actor: 'HR', action: 'Creates the employee record and marks the candidate hired', to: '/employees' },
+    ],
+  },
+  {
+    id: 'onboarding',
+    title: 'Onboarding an employee',
+    summary: 'Everything a new joiner needs on day one.',
+    icon: BookOpen,
+    roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'],
+    steps: [
+      { actor: 'HR', action: 'Adds the employee with department, designation and manager', to: '/employees' },
+      { actor: 'HR', action: 'Creates the user account and role; a one-time password is issued', to: '/users' },
+      { actor: 'Finance', action: 'Adds the salary structure', to: '/payroll/salary' },
+      { actor: 'HR', action: 'Assigns laptop and other equipment', to: '/inventory' },
+      { actor: 'Employee', action: 'Signs in, sets a password and uploads documents', to: '/documents' },
+    ],
+  },
+  {
+    id: 'review',
+    title: 'Performance review cycle',
+    summary: 'Goals during the period, review at the end.',
+    icon: Target,
+    steps: [
+      { actor: 'Employee', action: 'Sets goals and weighted KPIs, updates progress', to: '/performance/goals' },
+      { actor: 'Manager', action: 'Drafts the review, rates and submits it', to: '/performance/reviews' },
+      { actor: 'Employee', action: 'Reads and acknowledges the review — it is then locked', to: '/performance/reviews' },
+    ],
+  },
+];
+
+/** True when an item is meant for everyone or for this role. */
+export function isForRole(roles: Role[] | undefined, role: Role | undefined): boolean {
+  return !roles || (role !== undefined && roles.includes(role));
+}

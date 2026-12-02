@@ -17,7 +17,7 @@ import { can } from '@/lib/permissions';
 import { changeEmployeeStatus, deleteEmployee, getEmployee, updateEmployee } from '@/services/employee.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { EMPLOYEE_STATUSES, type EmployeeDetail, type EmployeeStatus } from '@/types/hr';
-import { formatDate, formatDateTime, fullName, initials } from '@/lib/utils';
+import { formatDate, formatDateTime, fullName, initials, humanize } from '@/lib/utils';
 
 export function EmployeeDetailPage() {
   const { id = '' } = useParams();
@@ -162,7 +162,7 @@ export function EmployeeProfile({ id, selfService = false }: { id: string; selfS
             <CardHeader title="Employment" />
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <Detail label="Employee code" value={record.employeeCode} />
-              <Detail label="Employment type" value={record.employmentType.replace(/_/g, ' ').toLowerCase()} />
+              <Detail label="Employment type" value={humanize(record.employmentType)} />
               <Detail label="Joining date" value={formatDate(record.joiningDate)} />
               <Detail label="Exit date" value={record.exitDate ? formatDate(record.exitDate) : '—'} />
               <Detail label="Department" value={record.department ? `${record.department.name} (${record.department.code})` : 'Unassigned'} />

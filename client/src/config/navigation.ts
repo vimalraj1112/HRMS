@@ -1,34 +1,45 @@
 import {
-  Award,
+  Banknote,
   Bell,
   Briefcase,
-  Building2,
-  CalendarCheck,
   CalendarDays,
-  CalendarRange,
+  ChartColumn,
+  Clock,
   FileText,
-  Gift,
   LayoutDashboard,
-  Laptop,
+  LifeBuoy,
   Megaphone,
   Package,
   ScrollText,
-  Scale,
   Settings,
   ShieldCheck,
+  Target,
   UserRound,
   Users,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '@/types/api';
 
+/** A page in the menu. */
 export interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
   roles: Role[];
-  end?: boolean;
+}
+
+/** A module that expands to show its pages (e.g. Payroll ▾). */
+export interface NavGroup {
+  label: string;
+  icon: LucideIcon;
+  children: Omit<NavItem, 'icon'>[];
+}
+
+export type NavEntry = NavItem | NavGroup;
+
+export interface NavSection {
+  title: string;
+  entries: NavEntry[];
 }
 
 export const ALL_ROLES: Role[] = [
@@ -41,85 +52,168 @@ export const ALL_ROLES: Role[] = [
   'EMPLOYEE',
 ];
 
-const HR_ROLES: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'];
+const HR: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'];
+const PEOPLE_LEADS: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'];
+const TALENT: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'];
 
-export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
+export const isGroup = (entry: NavEntry): entry is NavGroup => 'children' in entry;
+
+/**
+ * Ordered by how often people need it: daily work first (General), then the
+ * organisation-wide modules (Management), then administration and help (Support).
+ * Inside a group, personal pages come before team/organisation pages.
+ */
+export const NAV_SECTIONS: NavSection[] = [
   {
-    title: 'Overview',
-    items: [
-      { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, roles: ALL_ROLES, end: true },
-      { label: 'My Profile', to: '/profile', icon: UserRound, roles: ALL_ROLES },
-      // Employees manage their own records here; HR sees every employee's.
+    title: 'General',
+    entries: [
+      { label: 'Overview', to: '/dashboard', icon: LayoutDashboard, roles: ALL_ROLES },
+      {
+        label: 'Attendance',
+        icon: Clock,
+        children: [
+          { label: 'My attendance', to: '/attendance/my', roles: ALL_ROLES },
+          { label: 'My timesheet', to: '/timesheets/my', roles: ALL_ROLES },
+          { label: 'Team attendance', to: '/attendance/team', roles: PEOPLE_LEADS },
+          { label: 'All attendance', to: '/attendance', roles: HR },
+          { label: 'Timesheets', to: '/timesheets', roles: [...PEOPLE_LEADS, 'FINANCE'] },
+        ],
+      },
+      {
+        label: 'Leave',
+        icon: CalendarDays,
+        children: [
+          { label: 'My leave', to: '/leaves/my', roles: ALL_ROLES },
+          { label: 'Leave requests', to: '/leaves/requests', roles: PEOPLE_LEADS },
+          { label: 'Leave balances', to: '/leaves/balances', roles: HR },
+          { label: 'Leave types', to: '/leaves/types', roles: HR },
+          { label: 'Holidays', to: '/holidays', roles: ALL_ROLES },
+        ],
+      },
+      {
+        label: 'Payroll',
+        icon: Banknote,
+        children: [
+          { label: 'My payslips', to: '/payroll/payslips', roles: ALL_ROLES },
+          { label: 'Payroll runs', to: '/payroll', roles: ['SUPER_ADMIN', 'FINANCE'] },
+          { label: 'Salary structures', to: '/payroll/salary', roles: ['SUPER_ADMIN', 'FINANCE', 'HR_ADMIN'] },
+        ],
+      },
+      { label: 'My profile', to: '/profile', icon: UserRound, roles: ALL_ROLES },
+    ],
+  },
+  {
+    title: 'Management',
+    entries: [
+      {
+        label: 'Employees',
+        icon: Users,
+        children: [
+          { label: 'Directory', to: '/employees', roles: PEOPLE_LEADS },
+          { label: 'Departments', to: '/departments', roles: HR },
+          { label: 'Designations', to: '/designations', roles: HR },
+        ],
+      },
+      {
+        label: 'Recruitment',
+        icon: Briefcase,
+        children: [
+          { label: 'Jobs', to: '/recruitment/jobs', roles: TALENT },
+          { label: 'Candidates', to: '/recruitment/candidates', roles: TALENT },
+          { label: 'Interviews', to: '/recruitment/interviews', roles: TALENT },
+          { label: 'Offers', to: '/recruitment/offers', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'RECRUITER'] },
+        ],
+      },
+      {
+        label: 'Performance',
+        icon: Target,
+        children: [
+          { label: 'Goals', to: '/performance/goals', roles: ALL_ROLES },
+          { label: 'Reviews', to: '/performance/reviews', roles: PEOPLE_LEADS },
+        ],
+      },
       { label: 'Documents', to: '/documents', icon: FileText, roles: ALL_ROLES },
-    ],
-  },
-  {
-    title: 'People',
-    items: [
-      { label: 'Employees', to: '/employees', icon: Users, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'] },
-      { label: 'Departments', to: '/departments', icon: Building2, roles: HR_ROLES },
-      { label: 'Designations', to: '/designations', icon: Briefcase, roles: HR_ROLES },
-    ],
-  },
-  {
-    title: 'Time & Leave',
-    items: [
-      { label: 'My Attendance', to: '/attendance/my', icon: CalendarCheck, roles: ALL_ROLES },
-      { label: 'Attendance', to: '/attendance', icon: CalendarCheck, roles: HR_ROLES },
-      { label: 'Team Attendance', to: '/attendance/team', icon: Users, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'] },
-      { label: 'My Timesheet', to: '/timesheets/my', icon: CalendarRange, roles: ALL_ROLES },
-      { label: 'Timesheets', to: '/timesheets', icon: CalendarRange, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER', 'FINANCE'] },
-      { label: 'My Leaves', to: '/leaves/my', icon: CalendarDays, roles: ALL_ROLES },
-      { label: 'Leave Requests', to: '/leaves/requests', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'] },
-      { label: 'Leave Types', to: '/leaves/types', icon: ScrollText, roles: HR_ROLES },
-      { label: 'Leave Balances', to: '/leaves/balances', icon: Scale, roles: HR_ROLES },
-      { label: 'Holidays', to: '/holidays', icon: Gift, roles: ALL_ROLES },
-    ],
-  },
-  {
-    title: 'Payroll',
-    items: [
-      { label: 'My Payslips', to: '/payroll/payslips', icon: FileText, roles: ALL_ROLES },
-      { label: 'Salary Structures', to: '/payroll/salary', icon: Wallet, roles: ['SUPER_ADMIN', 'FINANCE', 'HR_ADMIN'] },
-      { label: 'Payroll Runs', to: '/payroll', icon: Wallet, roles: ['SUPER_ADMIN', 'FINANCE'], end: true },
-    ],
-  },
-  {
-    title: 'Inventory',
-    items: [
-      { label: 'Assets', to: '/inventory', icon: Package, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'], end: true },
-      { label: 'My Assets', to: '/inventory/my', icon: Laptop, roles: ALL_ROLES },
-    ],
-  },
-  {
-    title: 'Talent',
-    items: [
-      { label: 'Jobs', to: '/recruitment/jobs', icon: Briefcase, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'] },
-      { label: 'Candidates', to: '/recruitment/candidates', icon: Users, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'] },
-      { label: 'Interviews', to: '/recruitment/interviews', icon: CalendarCheck, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'] },
-      { label: 'Offers', to: '/recruitment/offers', icon: FileText, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'RECRUITER'] },
-      { label: 'Goals', to: '/performance/goals', icon: Award, roles: ALL_ROLES },
-      { label: 'Reviews', to: '/performance/reviews', icon: Award, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'] },
-    ],
-  },
-  {
-    title: 'System',
-    items: [
+      {
+        label: 'Assets',
+        icon: Package,
+        children: [
+          { label: 'My assets', to: '/inventory/my', roles: ALL_ROLES },
+          { label: 'Inventory', to: '/inventory', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'] },
+        ],
+      },
       { label: 'Announcements', to: '/announcements', icon: Megaphone, roles: ALL_ROLES },
-      { label: 'Reports', to: '/reports', icon: FileText, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'] },
-      { label: 'Users & Roles', to: '/users', icon: ShieldCheck, roles: HR_ROLES },
-      { label: 'Audit Logs', to: '/audit-logs', icon: ScrollText, roles: ['SUPER_ADMIN'] },
+    ],
+  },
+  {
+    title: 'Support',
+    entries: [
+      { label: 'Reports', to: '/reports', icon: ChartColumn, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'] },
+      { label: 'Users & roles', to: '/users', icon: ShieldCheck, roles: HR },
+      { label: 'Audit logs', to: '/audit-logs', icon: ScrollText, roles: ['SUPER_ADMIN'] },
       { label: 'Settings', to: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'HR_ADMIN'] },
+      { label: 'Help center', to: '/help', icon: LifeBuoy, roles: ALL_ROLES },
     ],
   },
 ];
 
-export function visibleSections(role: Role | undefined) {
+/**
+ * The menu for one role. Groups keep only the pages the role can open; a group
+ * left with a single page collapses into a plain link (named after the group).
+ */
+export function visibleSections(role: Role | undefined): NavSection[] {
   if (!role) return [];
   return NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items.filter((item) => item.roles.includes(role)),
-  })).filter((section) => section.items.length > 0);
+    title: section.title,
+    entries: section.entries.flatMap<NavEntry>((entry) => {
+      if (!isGroup(entry)) return entry.roles.includes(role) ? [entry] : [];
+      const children = entry.children.filter((child) => child.roles.includes(role));
+      if (children.length === 0) return [];
+      if (children.length === 1) {
+        const [only] = children;
+        return only ? [{ ...only, label: entry.label, icon: entry.icon }] : [];
+      }
+      return [{ ...entry, children }];
+    }),
+  })).filter((section) => section.entries.length > 0);
+}
+
+export interface NavLeaf {
+  section: string;
+  group?: string;
+  label: string;
+  to: string;
+  icon: LucideIcon;
+}
+
+/** Every page the role can open, flattened (used by search and breadcrumbs). */
+export function navLeaves(role: Role | undefined): NavLeaf[] {
+  return visibleSections(role).flatMap((section) =>
+    section.entries.flatMap<NavLeaf>((entry) =>
+      isGroup(entry)
+        ? entry.children.map((child) => ({
+            section: section.title,
+            group: entry.label,
+            label: child.label,
+            to: child.to,
+            icon: entry.icon,
+          }))
+        : [{ section: section.title, label: entry.label, to: entry.to, icon: entry.icon }],
+    ),
+  );
+}
+
+/**
+ * The single page that best matches a pathname: an exact match, otherwise the
+ * longest route that is a parent of it. Exactly one item is ever "current",
+ * so /attendance/my never also lights up /attendance.
+ */
+export function findNavItem(role: Role | undefined, pathname: string): NavLeaf | null {
+  let best: NavLeaf | null = null;
+  for (const leaf of navLeaves(role)) {
+    const matches = pathname === leaf.to || pathname.startsWith(`${leaf.to}/`);
+    if (matches && (!best || leaf.to.length > best.to.length)) best = leaf;
+  }
+  return best;
 }
 
 export const BELL_ICON = Bell;

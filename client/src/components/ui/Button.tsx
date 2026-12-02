@@ -4,20 +4,21 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[background-color,color,box-shadow,transform] duration-150 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-brand-600 text-white hover:bg-brand-700',
-        secondary: 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50',
-        ghost: 'text-slate-600 hover:bg-slate-100',
-        danger: 'bg-rose-600 text-white hover:bg-rose-700',
+        primary:
+          'bg-brand-600 text-white shadow-xs shadow-brand-900/20 hover:bg-brand-700 inset-ring inset-ring-white/10',
+        secondary: 'bg-white text-slate-700 shadow-xs ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900',
+        ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+        danger: 'bg-rose-600 text-white shadow-xs shadow-rose-900/20 hover:bg-rose-700',
         subtle: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
       },
       size: {
-        sm: 'h-8 px-3',
-        md: 'h-10 px-4',
-        lg: 'h-11 px-6',
+        sm: 'h-8 px-3 text-[13px]',
+        md: 'h-9 px-3.5',
+        lg: 'h-11 px-5',
         icon: 'h-9 w-9',
       },
       block: {

@@ -24,6 +24,8 @@ export interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   footer?: ReactNode;
   toolbar?: ReactNode;
+  /** Tailwind min-width class for the table; narrow cards pass a smaller one. */
+  minWidthClass?: string;
 }
 
 export function DataTable<T>({
@@ -40,6 +42,7 @@ export function DataTable<T>({
   onRowClick,
   footer,
   toolbar,
+  minWidthClass = 'min-w-[720px]',
 }: DataTableProps<T>) {
   if (isLoading) return <TableSkeleton rows={6} columns={columns.length} />;
 
@@ -61,15 +64,15 @@ export function DataTable<T>({
       {toolbar ? <div className="border-b border-slate-200 px-5 py-3">{toolbar}</div> : null}
 
       <div className="relative overflow-x-auto">
-        {isFetching ? <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-brand-500" aria-hidden /> : null}
-        <table className="w-full min-w-[720px] text-left text-sm">
+        {isFetching ? <div className="absolute inset-x-0 top-0 z-10 h-0.5 animate-pulse bg-brand-500" aria-hidden /> : null}
+        <table className={cn('w-full text-left text-sm', minWidthClass)}>
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-xs text-slate-500">
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
-                  className={cn('whitespace-nowrap px-5 py-2.5 font-semibold', column.headerClassName, column.className)}
+                  className={cn('whitespace-nowrap px-3.5 py-2.5 font-medium first:pl-5 last:pr-5', column.headerClassName, column.className)}
                 >
                   {column.header}
                 </th>
@@ -89,10 +92,10 @@ export function DataTable<T>({
                     : undefined
                 }
                 tabIndex={onRowClick ? 0 : undefined}
-                className={cn('text-slate-700', onRowClick && 'cursor-pointer hover:bg-slate-50')}
+                className={cn('text-slate-700 transition-colors hover:bg-slate-50/70', onRowClick && 'cursor-pointer hover:bg-brand-50/40 focus-visible:bg-brand-50/40 focus-visible:outline-none')}
               >
                 {columns.map((column) => (
-                  <td key={column.key} className={cn('px-5 py-3 align-middle', column.className)}>
+                  <td key={column.key} className={cn('px-3.5 py-3 align-middle first:pl-5 last:pr-5', column.className)}>
                     {column.render(row)}
                   </td>
                 ))}

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { Button } from './Button';
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-slate-200', className)} />;
+  return <div className={cn('animate-pulse rounded-md bg-slate-200/70', className)} />;
 }
 
 export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {
@@ -23,7 +23,7 @@ export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; column
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn('rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200', className)}>
+    <div className={cn('rounded-xl border border-slate-200/80 bg-white p-5 shadow-card', className)}>
       <Skeleton className="h-4 w-24" />
       <Skeleton className="mt-3 h-8 w-32" />
       <Skeleton className="mt-4 h-3 w-full" />
@@ -55,7 +55,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
-      <div className="mb-3 rounded-full bg-slate-100 p-3 text-slate-400">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-50 text-slate-400 ring-1 ring-slate-200">
         {icon ?? <Inbox className="h-6 w-6" aria-hidden />}
       </div>
       <p className="text-sm font-semibold text-slate-900">{title}</p>
@@ -78,7 +78,7 @@ export function ErrorState({
 }) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
-      <div className="mb-3 rounded-full bg-rose-50 p-3 text-rose-500">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-500 ring-1 ring-rose-100">
         <AlertTriangle className="h-6 w-6" aria-hidden />
       </div>
       <p className="text-sm font-semibold text-slate-900">{title}</p>

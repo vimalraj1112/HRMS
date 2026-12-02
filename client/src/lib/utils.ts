@@ -42,3 +42,9 @@ export function fullName(person: { firstName?: string | null; lastName?: string 
   if (!person) return '—';
   return [person.firstName, person.lastName].filter(Boolean).join(' ') || '—';
 }
+
+/** "FULL_TIME" -> "Full time": sentence case for enum values shown to people. */
+export function humanize(value: string): string {
+  const words = value.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

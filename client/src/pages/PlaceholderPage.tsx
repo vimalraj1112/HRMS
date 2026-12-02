@@ -3,7 +3,7 @@ import { Construction } from 'lucide-react';
 import { EmptyState } from '@/components/ui/States';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useAuthStore } from '@/stores/auth.store';
-import { visibleSections } from '@/config/navigation';
+import { navLeaves } from '@/config/navigation';
 
 const TITLES: Record<string, string> = {
   '/employees': 'Employees',
@@ -39,7 +39,7 @@ export function PlaceholderPage({ path }: { path: string }) {
   const params = useParams();
   const user = useAuthStore((state) => state.user);
   const title = TITLES[path] ?? 'Module';
-  const allowed = visibleSections(user?.role).some((section) => section.items.some((item) => path.startsWith(item.to)));
+  const allowed = navLeaves(user?.role).some((leaf) => path.startsWith(leaf.to));
 
   return (
     <>

@@ -16,7 +16,7 @@ export function Pagination({ meta, onPageChange, onLimitChange, limitOptions = [
   const last = Math.min(page * limit, total);
 
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3 text-sm text-slate-500">
         <span>
           Showing <span className="font-medium text-slate-700">{first}</span>-
@@ -50,7 +50,7 @@ export function Pagination({ meta, onPageChange, onLimitChange, limitOptions = [
           onClick={() => onPageChange(page - 1)}
           disabled={!hasPrev}
           aria-label="Previous page"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 bg-white shadow-xs ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -59,7 +59,7 @@ export function Pagination({ meta, onPageChange, onLimitChange, limitOptions = [
           onClick={() => onPageChange(page + 1)}
           disabled={!hasNext}
           aria-label="Next page"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 bg-white shadow-xs ring-1 ring-slate-200 transition-colors hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
