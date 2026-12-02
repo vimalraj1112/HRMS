@@ -154,6 +154,20 @@ export const HELP_FAQS: HelpFaq[] = [
     links: [{ label: 'Forgot password', to: '/forgot-password' }],
   },
   {
+    id: 'bulk-import',
+    category: 'admin',
+    question: 'How do I import employees, leave balances, attendance or salaries from a spreadsheet?',
+    roles: ['SUPER_ADMIN', 'HR_ADMIN', 'FINANCE', 'RECRUITER'],
+    answer: [
+      '1. Open Support → Import data and choose what to import. You only see the imports your role is allowed to run (salary structures are for Finance).',
+      '2. Download the Excel template, or use your own sheet: headings are matched by name (including common alternatives like "Emp ID" or "DOJ") and extra columns are ignored.',
+      '3. Upload the .xlsx or .csv file. Every row is checked first and shown as Add, Update, Skip or Error, with the reason. Nothing is saved yet.',
+      '4. Fix any errors in your file and upload it again, or import the ready rows now; rows with errors are left out.',
+      'Employees: departments and designations must exist first, and managers can be anyone already in the system or in the same file. With "Create sign-in accounts" on, each person gets an account; when email is set up they are emailed a link to set their password. Attendance: Late, Half day and overtime follow each person’s shift, and existing days are only replaced if you turn on "Replace existing records".',
+    ],
+    links: [{ label: 'Import data', to: '/imports' }],
+  },
+  {
     id: 'email-setup',
     category: 'admin',
     question: 'How do I set up email (SMTP or Brevo)?',

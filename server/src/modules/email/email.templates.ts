@@ -132,3 +132,18 @@ export function testEmail(input: { companyName: string; provider: string }): Ren
     action: { label: 'Open HRMS', url: appUrl('/dashboard') },
   });
 }
+
+export function accountInviteEmail(input: { companyName: string; name?: string | null; url: string; hours: number; email: string }): RenderedEmail {
+  return renderLayout({
+    companyName: input.companyName,
+    subject: `Your ${input.companyName} HRMS account is ready`,
+    heading: 'Welcome aboard',
+    greeting: input.name ? `Hi ${input.name},` : undefined,
+    paragraphs: [
+      `An HRMS account has been created for you. You sign in with ${input.email}.`,
+      `Choose your password to get started. The link works once and expires in ${input.hours} hours; after that, use "Forgot password?" on the sign-in page.`,
+    ],
+    action: { label: 'Set my password', url: input.url },
+    footnote: 'You can view your payslips, apply for leave, clock in and update your profile once you are signed in.',
+  });
+}

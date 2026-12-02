@@ -288,6 +288,7 @@ enum AuditAction {
   ASSET_RETURN
   SETTINGS_UPDATE
   REPORT_EXPORT
+  DATA_IMPORT
 }
 
 enum AssetCategory {

@@ -1,19 +1,30 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { prisma } from '../../src/config/prisma';
 import { addUtcDays, startOfUtcDay, toDateInputValue } from '../../src/utils/workdays';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
 
 const bearer = (session: LoginResult) => ({ Authorization: `Bearer ${session.accessToken}` });
 
+/** Company holidays, loaded once so ranges can avoid them. */
+const holidayKeys = new Set<string>();
+
+beforeAll(async () => {
+  const holidays = await prisma.holiday.findMany({ where: { isActive: true }, select: { date: true } });
+  for (const holiday of holidays) holidayKeys.add(toDateInputValue(holiday.date));
+});
+
 /**
- * Builds a future range that starts on a Monday, so short ranges always contain
- * working days, and that never straddles a calendar year boundary.
+ * Builds a future range that starts on a working day (not a weekend or a
+ * holiday), so short ranges always contain working days, and that never
+ * straddles a calendar year boundary.
  */
 function futureRange(startInDays: number, lengthDays: number): { start: string; end: string; year: number } {
   let start = addUtcDays(startOfUtcDay(new Date()), startInDays);
   if (start.getUTCMonth() === 11) start = addUtcDays(start, 21);
-  if (start.getUTCDay() === 0) start = addUtcDays(start, 1);
-  if (start.getUTCDay() === 6) start = addUtcDays(start, 2);
+  while (start.getUTCDay() === 0 || start.getUTCDay() === 6 || holidayKeys.has(toDateInputValue(start))) {
+    start = addUtcDays(start, 1);
+  }
 
   return {
     start: toDateInputValue(start),

@@ -6,6 +6,7 @@ import {
   ChartColumn,
   Clock,
   FileText,
+  FileUp,
   LayoutDashboard,
   LifeBuoy,
   Megaphone,
@@ -149,6 +150,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'Support',
     entries: [
       { label: 'Reports', to: '/reports', icon: ChartColumn, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'] },
+      { label: 'Import data', to: '/imports', icon: FileUp, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'FINANCE', 'RECRUITER'] },
       { label: 'Users & roles', to: '/users', icon: ShieldCheck, roles: HR },
       { label: 'Audit logs', to: '/audit-logs', icon: ScrollText, roles: ['SUPER_ADMIN'] },
       { label: 'Settings', to: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'HR_ADMIN'] },

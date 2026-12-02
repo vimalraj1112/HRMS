@@ -6,11 +6,11 @@ import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { notifyEmployee } from '../notifications/notifications.service';
+import { isWeeklyOff } from '../shifts/shift.rules';
+import { loadShiftResolver } from '../shifts/shifts.service';
 import {
-  countWorkingDays,
   differenceInDays,
   eachUtcDay,
-  isWeekend,
   toDateInputValue,
   toUtcDate,
   todayUtc,
@@ -487,6 +487,20 @@ export async function getRequest(id: string, scope: EmployeeScope) {
   return withNumericDays(request);
 }
 
+/**
+ * The days a leave request actually uses: every day in the range except the
+ * employee's weekly offs (from their shift) and company holidays.
+ */
+async function leaveDaysBetween(employeeId: string, startDate: Date, endDate: Date): Promise<Date[]> {
+  const [holidays, shiftFor] = await Promise.all([
+    holidaySetBetween(startDate, endDate),
+    loadShiftResolver([employeeId], startDate, endDate),
+  ]);
+  return eachUtcDay(startDate, endDate).filter(
+    (day) => !isWeeklyOff(shiftFor(employeeId, day), day) && !holidays.has(toDateInputValue(day)),
+  );
+}
+
 export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: RequestMeta) {
   if (!actor.employeeId) {
     throw ApiError.unprocessable('Your user account is not linked to an employee record');
@@ -522,7 +536,7 @@ export async function applyLeave(body: ApplyLeaveBody, actor: Actor, meta: Reque
     );
   }
 
-  const totalDays = countWorkingDays(startDate, endDate, await holidaySetBetween(startDate, endDate));
+  const totalDays = (await leaveDaysBetween(employee.id, startDate, endDate)).length;
   if (totalDays <= 0) {
     throw ApiError.unprocessable('The selected range does not contain any working days');
   }
@@ -653,10 +667,7 @@ export async function decideRequest(id: string, body: DecideLeaveBody, actor: Ac
 
   if (!balance) throw ApiError.unprocessable('The leave balance for this request is missing');
 
-  const holidays = await holidaySetBetween(request.startDate, request.endDate);
-  const leaveDays = eachUtcDay(request.startDate, request.endDate).filter(
-    (day) => !isWeekend(day) && !holidays.has(toDateInputValue(day)),
-  );
+  const leaveDays = await leaveDaysBetween(request.employeeId, request.startDate, request.endDate);
 
   const stageUpdate: Prisma.LeaveRequestUncheckedUpdateInput =
     stage === 'manager'

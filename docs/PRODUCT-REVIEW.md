@@ -24,7 +24,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 
 | Module | What it does | Usefulness | Market comparison |
 |---|---|---|---|
-| Employees, departments, designations | Directory, profiles, reporting manager, status | Essential | **On par** for basics. Missing: custom fields, org chart, bulk import |
+| Employees, departments, designations | Directory, profiles, reporting manager, status, bulk import | Essential | **On par** for basics. Missing: custom fields, org chart |
 | Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, regularisation requests, rotating rosters and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays | Essential | **Mostly on par.** Missing: accrual and carry-forward rules, comp-off, sandwich rule, leave encashment |
@@ -68,7 +68,10 @@ The roadmap is ordered by business value per unit of effort.
    - Clock-in marks Late against the person's own shift. Clock-out records Half day and overtime, and night shifts are clocked out the next morning.
    - Payroll and payslips use each person's weekly offs, so six-day weeks are not charged loss of pay.
    - *Still to do:* rotating rosters, shift swap requests, overtime pay rules, and applying weekly offs to leave-day counting and timesheets.
-5. **Bulk import:** Excel/CSV import for employees, opening leave balances and attendance (biometric exports). Onboarding a real company without this means typing every record by hand.
+5. **Bulk import.** ✅ *Done.*
+   - Support → Import data covers employees (with optional accounts and emailed invites), opening leave balances, attendance (for example, biometric exports) and salary structures.
+   - Each import has an Excel template, accepts headings under common alternative names, and understands Indian date formats. Every row is checked in a preview before anything is saved, and each import is logged once in the audit trail.
+   - *Still to do:* updating existing employees from a sheet, scheduled or automatic biometric sync, and imports of documents or assets.
 
 ### Priority 2: expected by most buyers
 
@@ -110,4 +113,4 @@ The roadmap is ordered by business value per unit of effort.
 | UX and help | ★★★★☆ | Clean, consistent, role-aware help |
 | Integrations and notifications | ★★☆☆☆ | In-app and email (SMTP or Brevo); no Slack, Teams or calendar yet |
 
-**Recommendation:** Priority 1 items 1–3 (self clock-in, statutory payroll, email) are done. With shifts done (item 4), build bulk import (item 5) next: onboarding a real company needs it on day one.
+**Recommendation:** Priority 1 items 1–3 (self clock-in, statutory payroll, email) are done. All Priority 1 items are done. Next comes Priority 2: leave policy rules (accrual and carry-forward), onboarding and exit workflows, and payroll outputs (bank file, Form 16).

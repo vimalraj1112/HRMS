@@ -10,7 +10,7 @@ import type { AuthSession, AuthUserPayload } from './auth.types';
 import { randomBytes } from 'node:crypto';
 import { sha256 } from '../../utils/secrets';
 import { isEmailEnabled, queueEmailToUser } from '../email/email.service';
-import { appUrl, passwordChangedEmail, passwordResetEmail } from '../email/email.templates';
+import { accountInviteEmail, appUrl, passwordChangedEmail, passwordResetEmail } from '../email/email.templates';
 import type { ChangePasswordBody, ForgotPasswordBody, LoginBody, ResetPasswordBody } from './auth.validator';
 
 const USER_SELECT = {
@@ -404,6 +404,38 @@ export async function resetPassword(payload: ResetPasswordBody, meta: RequestMet
       companyName,
       name,
       when: new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: env.ATTENDANCE_TIMEZONE }).format(now),
+    }),
+  );
+}
+
+/** How long an account invitation link stays valid. */
+const INVITE_TTL_HOURS = 72;
+
+/**
+ * Emails a new account holder a link to choose their own password. Returns
+ * false when email delivery is off, so the caller can tell the admin to issue
+ * a one-time password instead.
+ */
+export async function sendAccountInvite(userId: string): Promise<boolean> {
+  if (!(await isEmailEnabled())) return false;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, status: true } });
+  if (!user || user.status !== 'ACTIVE') return false;
+
+  const token = randomBytes(32).toString('base64url');
+  await prisma.$transaction([
+    prisma.passwordResetToken.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } }),
+    prisma.passwordResetToken.create({
+      data: { userId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + INVITE_TTL_HOURS * 3_600_000) },
+    }),
+  ]);
+
+  return queueEmailToUser(userId, 'PASSWORD_RESET', ({ name, companyName }) =>
+    accountInviteEmail({
+      companyName,
+      name,
+      email: user.email,
+      hours: INVITE_TTL_HOURS,
+      url: appUrl(`/reset-password?token=${encodeURIComponent(token)}`),
     }),
   );
 }
