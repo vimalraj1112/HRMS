@@ -8,12 +8,22 @@ import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
 import { notifyEmployee } from '../notifications/notifications.service';
 import {
-  addMinutesToTime,
+  crossesMidnight,
+  expectedWorkMinutes,
+  isShortDay,
+  isWeeklyOff,
+  lateAfter,
+  minutesLate,
+  overtimeMinutes,
+  shiftMetrics,
+  type ShiftRules,
+} from '../shifts/shift.rules';
+import { resolveShift } from '../shifts/shifts.service';
+import {
   addUtcDays,
   combineDateAndTime,
   countWorkingDays,
   differenceInDays,
-  isWeekend,
   minutesBetween,
   toDateInputValue,
   toUtcDate,
@@ -50,6 +60,9 @@ const ATTENDANCE_SELECT = {
   notes: true,
   isCorrected: true,
   correctedAt: true,
+  lateMinutes: true,
+  overtimeMinutes: true,
+  shift: { select: { id: true, name: true, code: true, color: true } },
   createdAt: true,
   updatedAt: true,
   employee: {
@@ -256,6 +269,7 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
   const checkOut = payload.checkOut ? combineDateAndTime(payload.date, payload.checkOut) : null;
   const totalMinutes = minutesBetween(checkIn, checkOut);
   const isCorrection = existing !== null;
+  const metrics = shiftMetrics(await resolveShift(employeeId, date), date, checkIn, checkOut);
 
   const record = await prisma.attendance.upsert({
     where: { employeeId_date: { employeeId, date } },
@@ -270,12 +284,14 @@ export async function markAttendance(payload: MarkAttendanceBody, actor: Actor, 
       workFrom: payload.workFrom ?? null,
       workTo: payload.workTo ?? null,
       notes: payload.notes ?? null,
+      ...metrics,
     },
     update: {
       status,
       checkIn,
       checkOut,
       totalMinutes,
+      ...metrics,
       workFrom: payload.workFrom ?? null,
       workTo: payload.workTo ?? null,
       notes: payload.notes ?? null,
@@ -361,6 +377,7 @@ export async function correctAttendance(id: string, payload: CorrectAttendanceBo
       checkIn,
       checkOut,
       totalMinutes: minutesBetween(checkIn, checkOut),
+      ...shiftMetrics(await resolveShift(existing.employeeId, existing.date), existing.date, checkIn, checkOut),
       ...(payload.workFrom !== undefined ? { workFrom: payload.workFrom || null } : {}),
       ...(payload.workTo !== undefined ? { workTo: payload.workTo || null } : {}),
       ...(payload.notes !== undefined ? { notes: payload.notes || null } : {}),
@@ -400,14 +417,18 @@ export async function correctAttendance(id: string, payload: CorrectAttendanceBo
 /* Self clock-in / clock-out                                           */
 /* ------------------------------------------------------------------ */
 
-/** Office rules that decide whether a clock-in is Late and a short day a Half day. */
-export function attendancePolicy() {
+/** The rules of a shift, as the clock card shows them. */
+function policyFor(shift: ShiftRules) {
   return {
     timezone: env.ATTENDANCE_TIMEZONE,
-    officeStart: env.OFFICE_START_TIME,
-    lateAfter: addMinutesToTime(env.OFFICE_START_TIME, env.LATE_GRACE_MINUTES),
-    graceMinutes: env.LATE_GRACE_MINUTES,
-    halfDayMinutes: env.HALF_DAY_MINUTES,
+    shiftName: shift.name,
+    officeStart: shift.startTime,
+    officeEnd: shift.endTime,
+    lateAfter: lateAfter(shift),
+    graceMinutes: shift.graceMinutes,
+    halfDayMinutes: shift.halfDayMinutes,
+    expectedWorkMinutes: expectedWorkMinutes(shift),
+    overnight: crossesMidnight(shift),
   };
 }
 
@@ -420,49 +441,74 @@ function wallTime(value: Date): string {
   return value.toISOString().slice(11, 16);
 }
 
-/** Everything the clock card needs: the office date, today's record and any blockers. */
+/**
+ * Yesterday's record when it is still open on an overnight shift (e.g. clocked
+ * in at 22:00 for a 22:00–07:00 shift): that shift is clocked out today.
+ */
+async function openOvernightRecord(employeeId: string, today: Date) {
+  const yesterday = addUtcDays(today, -1);
+  const open = await prisma.attendance.findUnique({
+    where: { employeeId_date: { employeeId, date: yesterday } },
+    select: { ...ATTENDANCE_SELECT, shiftId: true },
+  });
+  if (!open?.checkIn || open.checkOut) return null;
+  const shift = await resolveShift(employeeId, yesterday);
+  return crossesMidnight(shift) ? { record: open, shift } : null;
+}
+
+/** Everything the clock card needs: the office date, the shift, today's record and any blockers. */
 export async function getMyToday(actor: Actor) {
   const employeeId = requireEmployee(actor);
-  const policy = attendancePolicy();
-  const now = zonedNow(policy.timezone);
+  const now = zonedNow(env.ATTENDANCE_TIMEZONE);
   const date = toUtcDate(now.date);
+  const shift = await resolveShift(employeeId, date);
 
-  const [record, leave, holiday, missedClockOut] = await Promise.all([
+  const [todayRecord, overnight, leave, holiday] = await Promise.all([
     prisma.attendance.findUnique({ where: { employeeId_date: { employeeId, date } }, select: ATTENDANCE_SELECT }),
+    openOvernightRecord(employeeId, date),
     prisma.leaveRequest.findFirst({
       where: { employeeId, status: 'APPROVED', startDate: { lte: date }, endDate: { gte: date } },
       select: { id: true, leaveType: { select: { name: true } } },
     }),
     prisma.holiday.findFirst({ where: { isActive: true, date }, select: { name: true } }),
-    prisma.attendance.findFirst({
-      where: {
-        employeeId,
-        date: { lt: date, gte: addUtcDays(date, -7) },
-        checkIn: { not: null },
-        checkOut: null,
-      },
-      orderBy: { date: 'desc' },
-      select: { date: true },
-    }),
   ]);
+
+  // An overnight shift still running from yesterday is the one to clock out of.
+  const carriedOver = !todayRecord && overnight ? overnight.record : null;
+  const record = todayRecord ?? carriedOver;
+
+  const missedClockOut = await prisma.attendance.findFirst({
+    where: {
+      employeeId,
+      date: { lt: carriedOver ? addUtcDays(date, -1) : date, gte: addUtcDays(date, -7) },
+      checkIn: { not: null },
+      checkOut: null,
+    },
+    orderBy: { date: 'desc' },
+    select: { date: true },
+  });
 
   return {
     date: now.date,
     now: now.wall.toISOString(),
-    policy,
+    policy: policyFor(carriedOver && overnight ? overnight.shift : shift),
     record,
+    carriedOver: Boolean(carriedOver),
     onLeave: leave ? { name: leave.leaveType.name } : null,
     holiday: holiday ? { name: holiday.name } : null,
-    isWeekend: isWeekend(date),
+    isWeekend: isWeeklyOff(shift, date),
     missedClockOut: missedClockOut ? toDateInputValue(missedClockOut.date) : null,
   };
 }
 
 export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestMeta) {
   const employeeId = requireEmployee(actor);
-  const policy = attendancePolicy();
-  const now = zonedNow(policy.timezone);
+  const now = zonedNow(env.ATTENDANCE_TIMEZONE);
   const date = toUtcDate(now.date);
+
+  if (await openOvernightRecord(employeeId, date)) {
+    throw ApiError.conflict('Clock out of your overnight shift before clocking in again');
+  }
 
   const approvedLeave = await prisma.leaveRequest.findFirst({
     where: { employeeId, status: 'APPROVED', startDate: { lte: date }, endDate: { gte: date } },
@@ -483,18 +529,21 @@ export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestM
     );
   }
 
-  const status: AttendanceStatus = now.time > policy.lateAfter ? 'LATE' : 'PRESENT';
+  const shift = await resolveShift(employeeId, date);
+  const late = minutesLate(shift, date, now.wall);
 
   const record = await prisma.attendance.create({
     data: {
       employeeId,
       date,
-      status,
+      status: late > 0 ? 'LATE' : 'PRESENT',
       checkIn: now.wall,
       source: AttendanceSource.SYSTEM,
       ipAddress: meta.ip || null,
       workFrom: payload.workFrom ?? null,
       notes: payload.notes ?? null,
+      shiftId: shift.id,
+      lateMinutes: late,
     },
     select: ATTENDANCE_SELECT,
   });
@@ -506,7 +555,7 @@ export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestM
     entity: 'Attendance',
     entityId: record.id,
     meta,
-    newValue: { event: 'CLOCK_IN', status: record.status, checkIn: record.checkIn, date: record.date },
+    newValue: { event: 'CLOCK_IN', status: record.status, checkIn: record.checkIn, date: record.date, shift: shift.code },
   });
 
   return record;
@@ -514,23 +563,33 @@ export async function clockIn(payload: ClockInBody, actor: Actor, meta: RequestM
 
 export async function clockOut(payload: ClockOutBody, actor: Actor, meta: RequestMeta) {
   const employeeId = requireEmployee(actor);
-  const policy = attendancePolicy();
-  const now = zonedNow(policy.timezone);
+  const now = zonedNow(env.ATTENDANCE_TIMEZONE);
   const date = toUtcDate(now.date);
 
-  const existing = await prisma.attendance.findUnique({
+  const today = await prisma.attendance.findUnique({
     where: { employeeId_date: { employeeId, date } },
-    select: { id: true, status: true, checkIn: true, checkOut: true, notes: true },
+    select: { id: true, date: true, status: true, checkIn: true, checkOut: true, notes: true },
   });
+
+  let existing = today;
+  let shift: ShiftRules | null = null;
+  if (!today?.checkIn) {
+    const overnight = await openOvernightRecord(employeeId, date);
+    if (overnight) {
+      existing = overnight.record;
+      shift = overnight.shift;
+    }
+  }
 
   if (!existing?.checkIn) throw ApiError.unprocessable('You have not clocked in today');
   if (existing.checkOut) {
     throw ApiError.conflict(`You already clocked out today at ${wallTime(existing.checkOut)}`);
   }
 
+  shift ??= await resolveShift(employeeId, existing.date);
   const totalMinutes = Math.max(0, Math.round((now.wall.getTime() - existing.checkIn.getTime()) / 60_000));
-  const isShortDay = SELF_MARKABLE.includes(existing.status) && totalMinutes < policy.halfDayMinutes;
-  const status: AttendanceStatus = isShortDay ? 'HALF_DAY' : existing.status;
+  const shortDay = SELF_MARKABLE.includes(existing.status) && isShortDay(shift, totalMinutes);
+  const status: AttendanceStatus = shortDay ? 'HALF_DAY' : existing.status;
   const notes = payload.notes
     ? existing.notes
       ? `${existing.notes}\n${payload.notes}`.slice(0, 255)
@@ -539,7 +598,7 @@ export async function clockOut(payload: ClockOutBody, actor: Actor, meta: Reques
 
   const record = await prisma.attendance.update({
     where: { id: existing.id },
-    data: { checkOut: now.wall, totalMinutes, status, notes },
+    data: { checkOut: now.wall, totalMinutes, status, notes, shiftId: shift.id, overtimeMinutes: overtimeMinutes(shift, totalMinutes) },
     select: ATTENDANCE_SELECT,
   });
 

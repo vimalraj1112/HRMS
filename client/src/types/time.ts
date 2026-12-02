@@ -53,6 +53,9 @@ export interface AttendanceRecord {
   notes: string | null;
   isCorrected: boolean;
   correctedAt: string | null;
+  lateMinutes: number | null;
+  overtimeMinutes: number | null;
+  shift: { id: string; name: string; code: string; color: string } | null;
   createdAt: string;
   updatedAt: string;
   employee: { id: string; employeeCode: string; firstName: string; lastName: string; department: OrgRef | null };
@@ -260,12 +263,18 @@ export interface MyAttendanceToday {
   now: string;
   policy: {
     timezone: string;
+    shiftName: string;
     officeStart: string;
+    officeEnd: string;
     lateAfter: string;
     graceMinutes: number;
     halfDayMinutes: number;
+    expectedWorkMinutes: number;
+    overnight: boolean;
   };
   record: AttendanceRecord | null;
+  /** True when the record is last night's overnight shift, still to be clocked out. */
+  carriedOver: boolean;
   onLeave: { name: string } | null;
   holiday: { name: string } | null;
   isWeekend: boolean;

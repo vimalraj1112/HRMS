@@ -469,6 +469,7 @@ model Employee {
   leaveBalances    LeaveBalance[]
   documents        EmployeeDocument[]
   salaryStructures SalaryStructure[]
+  shiftAssignments ShiftAssignment[]
   payslips         Payslip[]
   goals            Goal[]              @relation("GoalEmployee")
   reviewsReceived  PerformanceReview[] @relation("ReviewEmployee")
@@ -495,25 +496,30 @@ model Employee {
 // ── Attendance ───────────────────────────────────────────────
 
 model Attendance {
-  id            String           @id @default(uuid()) @db.Uuid
-  employeeId    String           @map("employee_id") @db.Uuid
-  date          DateTime         @db.Date
-  checkIn       DateTime?        @map("check_in")
-  checkOut      DateTime?        @map("check_out")
-  totalMinutes  Int?             @map("total_minutes")
-  status        AttendanceStatus @default(PRESENT)
-  source        AttendanceSource @default(MANUAL)
-  workFrom      String?          @map("work_from") @db.VarChar(120)
-  workTo        String?          @map("work_to") @db.VarChar(120)
-  ipAddress     String?          @map("ip_address") @db.VarChar(64)
-  notes         String?          @db.VarChar(255)
-  isCorrected   Boolean          @default(false) @map("is_corrected")
-  correctedById String?          @map("corrected_by_id") @db.Uuid
-  correctedAt   DateTime?        @map("corrected_at")
-  createdAt     DateTime         @default(now()) @map("created_at")
-  updatedAt     DateTime         @updatedAt @map("updated_at")
+  id              String           @id @default(uuid()) @db.Uuid
+  employeeId      String           @map("employee_id") @db.Uuid
+  date            DateTime         @db.Date
+  checkIn         DateTime?        @map("check_in")
+  checkOut        DateTime?        @map("check_out")
+  totalMinutes    Int?             @map("total_minutes")
+  status          AttendanceStatus @default(PRESENT)
+  source          AttendanceSource @default(MANUAL)
+  workFrom        String?          @map("work_from") @db.VarChar(120)
+  workTo          String?          @map("work_to") @db.VarChar(120)
+  ipAddress       String?          @map("ip_address") @db.VarChar(64)
+  notes           String?          @db.VarChar(255)
+  isCorrected     Boolean          @default(false) @map("is_corrected")
+  correctedById   String?          @map("corrected_by_id") @db.Uuid
+  correctedAt     DateTime?        @map("corrected_at")
+  /// The shift in force that day, and how late / how much overtime was worked against it.
+  shiftId         String?          @map("shift_id") @db.Uuid
+  lateMinutes     Int?             @map("late_minutes")
+  overtimeMinutes Int?             @map("overtime_minutes")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
 
   employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shift    Shift?    @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   markedBy Employee? @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
 
   @@unique([employeeId, date])
@@ -1196,4 +1202,48 @@ model PasswordResetToken {
 
   @@index([userId])
   @@map("password_reset_tokens")
+}
+
+/// A working pattern: hours, grace period, half-day threshold and weekly offs.
+model Shift {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String   @unique @db.VarChar(80)
+  code           String   @unique @db.VarChar(20)
+  /// Wall-clock times in the office time zone, "HH:MM". An end before the start means the shift ends the next day.
+  startTime      String   @map("start_time") @db.VarChar(5)
+  endTime        String   @map("end_time") @db.VarChar(5)
+  breakMinutes   Int      @default(60) @map("break_minutes")
+  graceMinutes   Int      @default(15) @map("grace_minutes")
+  /// Working less than this many minutes makes the day a Half day.
+  halfDayMinutes Int      @default(240) @map("half_day_minutes")
+  /// Days of the week that are off: 0 = Sunday ... 6 = Saturday.
+  weeklyOffDays  Int[]    @default([0, 6]) @map("weekly_off_days")
+  color          String   @default("emerald") @db.VarChar(20)
+  isDefault      Boolean  @default(false) @map("is_default")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  assignments ShiftAssignment[]
+  attendance  Attendance[]
+
+  @@map("shifts")
+}
+
+/// Which shift an employee works from a date. Effective-dated so past days keep the shift they were worked under.
+model ShiftAssignment {
+  id            String    @id @default(uuid()) @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  shiftId       String    @map("shift_id") @db.Uuid
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, effectiveFrom])
+  @@index([shiftId])
+  @@map("shift_assignments")
 }

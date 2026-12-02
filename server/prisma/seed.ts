@@ -777,6 +777,29 @@ export async function runSeed(): Promise<void> {
   await prisma.salaryStructure.createMany({ data: salaryRows, skipDuplicates: true });
   console.log(`  salary structures: ${salaryRows.length}`);
 
+  // Shifts. The General shift comes from the migration; two more show other patterns.
+  // Assignments start today so past seeded attendance keeps the default pattern.
+  const SHIFTS = [
+    { code: 'MOR6', name: 'Morning (6-day week)', startTime: '07:00', endTime: '16:00', weeklyOffDays: [0], color: 'sky', assign: ['nisha@superlink.local', 'sameer@superlink.local'] },
+    { code: 'NGT', name: 'Night shift', startTime: '22:00', endTime: '07:00', weeklyOffDays: [0, 6], color: 'violet', assign: ['lakshmi@superlink.local'] },
+  ];
+  const general = await prisma.shift.findUnique({ where: { code: 'GEN' } });
+  if (!general) {
+    await prisma.shift.create({
+      data: { code: 'GEN', name: 'General shift', startTime: '09:30', endTime: '18:30', weeklyOffDays: [0, 6], isDefault: true },
+    });
+  }
+  for (const definition of SHIFTS) {
+    const { assign, ...fields } = definition;
+    const shift = await prisma.shift.upsert({ where: { code: fields.code }, create: fields, update: fields });
+    const ids = createdEmployees.filter((entry) => assign.includes(entry.email)).map((entry) => entry.id);
+    await prisma.shiftAssignment.deleteMany({ where: { employeeId: { in: ids } } });
+    await prisma.shiftAssignment.createMany({
+      data: ids.map((employeeId) => ({ employeeId, shiftId: shift.id, effectiveFrom: dayOffset(0) })),
+    });
+  }
+  console.log(`  shifts: ${SHIFTS.length + 1}`);
+
   // Inventory: a small, stable asset register so the module ships with demo data.
   const seededBy = createdEmployees[0];
   const ASSETS = [

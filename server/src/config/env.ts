@@ -62,7 +62,7 @@ const envSchema = z
     LOG_PRETTY: booleanish.default(true),
     DEBUG_ERROR_STACK: booleanish.default(false),
 
-    /** Self clock-in: the office's time zone and the rules that decide Late and Half day. */
+    /** Office time zone for clock-in. Working hours, grace and half-day rules come from each employee's shift. */
     ATTENDANCE_TIMEZONE: z
       .string()
       .default('Asia/Kolkata')
@@ -74,12 +74,6 @@ const envSchema = z
           return false;
         }
       }, 'ATTENDANCE_TIMEZONE must be an IANA time zone such as Asia/Kolkata'),
-    OFFICE_START_TIME: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'OFFICE_START_TIME must use the 24 hour HH:MM format')
-      .default('09:30'),
-    LATE_GRACE_MINUTES: z.coerce.number().int().min(0).max(240).default(15),
-    HALF_DAY_MINUTES: z.coerce.number().int().min(0).max(720).default(240),
 
     /** Statutory payroll: PT state used when an employee has no address state, and the PF wage ceiling rule. */
     PAYROLL_PT_STATE: z.enum(['KA', 'MH', 'TS', 'AP', 'WB', 'GJ', 'NONE']).default('KA'),

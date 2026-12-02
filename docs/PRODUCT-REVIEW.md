@@ -25,7 +25,7 @@ Fixing these three would move it from "good internal tool" to "credible product"
 | Module | What it does | Usefulness | Market comparison |
 |---|---|---|---|
 | Employees, departments, designations | Directory, profiles, reporting manager, status | Essential | **On par** for basics. Missing: custom fields, org chart, bulk import |
-| Attendance | Server-timed employee clock-in/out with automatic Late and Half day; HR records and corrects any day | Essential | **Closer.** Clock-in now done. Still missing: shifts, geo/IP rules, regularisation requests and biometric device sync |
+| Attendance | Server-timed clock-in/out, shifts with grace periods, night shifts, overtime and weekly offs; HR records and corrects any day | Essential | **On par** for core needs. Still missing: geo/IP rules, regularisation requests, rotating rosters and biometric device sync |
 | Timesheets | Weekly timesheet per employee, team view | Useful for project firms | **Basic.** No projects/clients, billable hours or approval workflow |
 | Leave | Types, balances, hours or days, manager → HR approval, holidays | Essential | **Mostly on par.** Missing: accrual and carry-forward rules, comp-off, sandwich rule, leave encashment |
 | Payroll | Salary structures, monthly runs, loss-of-pay from absences, statutory engine (PF, ESI, PT, TDS), printable and PDF payslips | Essential | **Closer.** Deductions are now calculated by rule. Still missing: bank transfer file, Form 16, PF ECR and ESI returns, reimbursements, arrears and full-and-final settlement |
@@ -63,7 +63,11 @@ The roadmap is ordered by business value per unit of effort.
    - A self-service "Forgot password" flow uses single-use, 30-minute links, with a confirmation email afterwards.
    - Failed emails are retried 3 times, and queued emails survive a restart.
    - *Still to do:* attaching the payslip PDF, per-user email preferences, and calendar invitations for interviews.
-4. **Shifts and work schedules:** shift timings, grace period, automatic "Late" and "Half day" from clock times, weekly-off patterns per team.
+4. **Shifts and work schedules.** ✅ *Done.*
+   - HR defines shifts (start and end, night shifts, break, grace period, half-day threshold, weekly offs) and assigns people from a date. Assignments are effective-dated, so history is kept.
+   - Clock-in marks Late against the person's own shift. Clock-out records Half day and overtime, and night shifts are clocked out the next morning.
+   - Payroll and payslips use each person's weekly offs, so six-day weeks are not charged loss of pay.
+   - *Still to do:* rotating rosters, shift swap requests, overtime pay rules, and applying weekly offs to leave-day counting and timesheets.
 5. **Bulk import:** Excel/CSV import for employees, opening leave balances and attendance (biometric exports). Onboarding a real company without this means typing every record by hand.
 
 ### Priority 2: expected by most buyers
@@ -97,7 +101,7 @@ The roadmap is ordered by business value per unit of effort.
 | Area | Rating | Why |
 |---|---|---|
 | Core HR records | ★★★★☆ | Complete and well-structured |
-| Attendance | ★★★☆☆ | Clock-in done; no shifts or geo rules yet |
+| Attendance | ★★★★☆ | Clock-in and shifts done; no geo rules or regularisation yet |
 | Leave | ★★★★☆ | Good workflow; needs policy rules |
 | Payroll (India) | ★★★☆☆ | Statutory deductions automated; filings and old regime not yet |
 | Recruitment | ★★★☆☆ | Good tracker; no careers page or letters |
@@ -106,4 +110,4 @@ The roadmap is ordered by business value per unit of effort.
 | UX and help | ★★★★☆ | Clean, consistent, role-aware help |
 | Integrations and notifications | ★★☆☆☆ | In-app and email (SMTP or Brevo); no Slack, Teams or calendar yet |
 
-**Recommendation:** Priority 1 items 1–3 (self clock-in, statutory payroll, email) are done. Next, build shifts and work schedules (item 4) and bulk import (item 5): they are what a real company needs on day one.
+**Recommendation:** Priority 1 items 1–3 (self clock-in, statutory payroll, email) are done. With shifts done (item 4), build bulk import (item 5) next: onboarding a real company needs it on day one.

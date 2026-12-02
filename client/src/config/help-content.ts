@@ -192,10 +192,34 @@ export const HELP_FAQS: HelpFaq[] = [
     answer: [
       '1. Press Clock in on the Dashboard or on My Attendance when you start work. On My Attendance you can also say where you are working from (Office, Home or Client site).',
       '2. Press Clock out when you finish. Your hours worked are calculated automatically and appear on your timesheet.',
-      'The time is taken from the server, not your device. Clocking in after the office start time plus the grace period marks the day Late. Clocking out before the half-day threshold marks it Half day (you are asked to confirm first).',
+      'The time is taken from the server, not your device. Your shift decides the rules: clocking in after its start time plus the grace period marks the day Late, and clocking out before its half-day threshold marks it Half day (you are asked to confirm first). Time worked beyond the shift hours is recorded as overtime.',
+      'On a night shift (for example 22:00–07:00), clock in in the evening and clock out the next morning. The clock card keeps last night’s shift open until you clock out.',
       'You can clock in once per day. If you are on approved leave, or HR has already recorded today, the clock is disabled. Ask HR to correct it instead.',
     ],
     links: [{ label: 'My Attendance', to: '/attendance/my' }],
+  },
+  {
+    id: 'my-shift',
+    category: 'attendance',
+    question: 'What is my shift, and which days are my weekly offs?',
+    answer: [
+      'The clock card on My Attendance shows your shift and its hours, for example "General shift 09:30–18:30 · late after 09:45".',
+      'Your weekly offs come from your shift. Payroll does not count them as working days, so you are not marked absent on them. If your shift or weekly offs look wrong, ask HR to change your shift.',
+    ],
+    links: [{ label: 'My Attendance', to: '/attendance/my' }],
+  },
+  {
+    id: 'shift-setup',
+    category: 'attendance',
+    question: 'How do I set up shifts and assign people to them?',
+    roles: HR,
+    answer: [
+      '1. Open Attendance → Shifts and choose "New shift". Set the start and end (an end earlier than the start makes a night shift), break, grace period, half-day threshold and weekly offs.',
+      '2. In the Roster below, tick the people to move (or use "Change" on one row), choose the shift and the date it starts. Earlier days keep the shift they were worked under.',
+      '3. Everyone without an assignment works the default shift. Use "Make default" to change which shift that is.',
+      'Shifts that have been used cannot be deleted, only deactivated, so past attendance and payroll keep their history.',
+    ],
+    links: [{ label: 'Shifts', to: '/shifts' }],
   },
   {
     id: 'wrong-attendance',

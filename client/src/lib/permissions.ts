@@ -20,6 +20,7 @@ export type ClientPermission =
   | 'attendance:read:any'
   | 'attendance:correct'
   | 'attendance:import'
+  | 'shift:manage'
   | 'timesheet:read:own'
   | 'timesheet:read:team'
   | 'timesheet:read:any'
@@ -101,6 +102,7 @@ const HR_STAFF: ClientPermission[] = [
   'attendance:read:any',
   'attendance:correct',
   'attendance:import',
+  'shift:manage',
   'timesheet:read:any',
   'leave:read:any',
   'leave:approve:manager',
@@ -143,6 +145,7 @@ export const ROLE_PERMISSIONS: Record<Role, ClientPermission[]> = {
     'user:read',
     'attendance:read:any',
     'attendance:correct',
+    'shift:manage',
     'timesheet:read:any',
     'leave:read:any',
     'leave:approve:manager',

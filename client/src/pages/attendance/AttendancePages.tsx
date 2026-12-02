@@ -205,10 +205,29 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
             ),
           } satisfies Column<AttendanceRecord>,
         ]),
-    { key: 'status', header: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => (
+        <div className="flex flex-col items-start gap-0.5">
+          <StatusBadge status={row.status} />
+          {row.lateMinutes ? <span className="text-xs text-amber-700">{duration(row.lateMinutes)} late</span> : null}
+        </div>
+      ),
+    },
     { key: 'in', header: 'Check in', render: (row) => <span className="text-slate-700">{clock(row.checkIn)}</span> },
     { key: 'out', header: 'Check out', render: (row) => <span className="text-slate-700">{clock(row.checkOut)}</span> },
-    { key: 'hours', header: 'Worked', render: (row) => <span className="text-slate-700">{duration(row.totalMinutes)}</span> },
+    {
+      key: 'hours',
+      header: 'Worked',
+      render: (row) => (
+        <div>
+          <span className="text-slate-700">{duration(row.totalMinutes)}</span>
+          {row.overtimeMinutes ? <span className="block text-xs text-brand-700">+{duration(row.overtimeMinutes)} overtime</span> : null}
+          {row.shift ? <span className="block text-xs text-slate-400">{row.shift.name}</span> : null}
+        </div>
+      ),
+    },
     {
       key: 'source',
       header: 'Source',

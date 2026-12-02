@@ -157,7 +157,7 @@ export function ClockCard({ className }: { className?: string }) {
     );
   }
 
-  const policyLine = `Office starts ${data.policy.officeStart} · marked late after ${data.policy.lateAfter}`;
+  const policyLine = `${data.policy.shiftName} ${data.policy.officeStart}–${data.policy.officeEnd}${data.policy.overnight ? ' (ends next day)' : ''} · late after ${data.policy.lateAfter}`;
 
   return (
     <Card className={cn('overflow-hidden', className)}>
@@ -221,11 +221,15 @@ export function ClockCard({ className }: { className?: string }) {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60 motion-reduce:hidden" />
                   <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand-500" />
                 </span>
-                Clocked in at <span className="font-medium text-slate-900">{wall(state.since)}</span>
+                {data.carriedOver ? 'Night shift since' : 'Clocked in at'} <span className="font-medium text-slate-900">{wall(state.since)}</span>
                 {data.record?.status === 'LATE' ? <Badge tone="warning">Late</Badge> : null}
                 {data.record?.workFrom ? <Badge>{data.record.workFrom}</Badge> : null}
               </div>
               <p className="text-2xl font-semibold tabular-nums text-slate-900">{duration(state.elapsed)}</p>
+              <p className="text-xs text-slate-500">
+                {data.policy.shiftName} · {duration(data.policy.expectedWorkMinutes)} expected
+                {state.elapsed > data.policy.expectedWorkMinutes ? ` · ${duration(state.elapsed - data.policy.expectedWorkMinutes)} overtime` : ''}
+              </p>
               <Button
                 size="lg"
                 variant="secondary"

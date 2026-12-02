@@ -7,8 +7,10 @@ import { assertEmployeeAccess } from '../../middleware/rbac.middleware';
 import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
-import { eachUtcDay, isWeekend, toDateInputValue, toUtcDate } from '../../utils/workdays';
+import { eachUtcDay, toDateInputValue, toUtcDate } from '../../utils/workdays';
 import { notifyEmployee } from '../notifications/notifications.service';
+import { isWeeklyOff } from '../shifts/shift.rules';
+import { loadShiftResolver, type ShiftResolver } from '../shifts/shifts.service';
 import type { Actor } from '../leave/leave.service';
 import { calculateStatutory, financialYearOf, resolvePtState, type StatutoryResult } from './statutory';
 import type {
@@ -484,14 +486,16 @@ interface AttendanceSummary {
 }
 
 /**
- * Attendance drives loss of pay: weekends and holidays are not working days, approved
- * leave is paid, and anything else without a record counts as absent.
+ * Attendance drives loss of pay: the employee's weekly offs (from their shift) and
+ * holidays are not working days, approved leave is paid, and anything else without
+ * a record counts as absent.
  */
 async function attendanceSummaryFor(
   employeeId: string,
   year: number,
   month: number,
   holidayDates: ReadonlySet<string>,
+  shiftFor: ShiftResolver,
 ): Promise<AttendanceSummary> {
   const { start, end } = monthBounds(year, month);
   const records = await prisma.attendance.findMany({
@@ -507,7 +511,7 @@ async function attendanceSummaryFor(
 
   for (const day of eachUtcDay(start, end)) {
     const key = day.toISOString().slice(0, 10);
-    if (isWeekend(day) || holidayDates.has(key)) continue;
+    if (isWeeklyOff(shiftFor(employeeId, day), day) || holidayDates.has(key)) continue;
 
     workingDays += 1;
     const status = byDate.get(key);
@@ -588,6 +592,8 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     },
   });
 
+  const shiftFor = await loadShiftResolver(employees.map((employee) => employee.id), start, end);
+
   const structureByEmployee = new Map<string, (typeof salaryRows)[number]>();
   for (const row of salaryRows) {
     if (!structureByEmployee.has(row.employeeId)) structureByEmployee.set(row.employeeId, row);
@@ -631,7 +637,7 @@ export async function processPayroll(body: ProcessPayrollBody, actor: Actor, met
     if (employee.joiningDate > end) continue;
     if (employee.exitDate && employee.exitDate < start) continue;
 
-    const attendance = await attendanceSummaryFor(employee.id, year, month, holidayDates);
+    const attendance = await attendanceSummaryFor(employee.id, year, month, holidayDates, shiftFor);
     const monthly: Earnings = {
       basicSalary: toNumber(structure.basicSalary),
       hra: toNumber(structure.hra),
@@ -1005,12 +1011,14 @@ async function payslipDaysFor(payslip: {
   lopDays: number;
 }): Promise<PayslipDays> {
   const { start, end } = monthBounds(payslip.year, payslip.month);
+  const shiftFor = await loadShiftResolver([payslip.employeeId], start, end);
+  const isOff = (day: Date): boolean => isWeeklyOff(shiftFor(payslip.employeeId, day), day);
 
   let totalDays = 0;
   let weeklyOff = 0;
   for (const day of eachUtcDay(start, end)) {
     totalDays += 1;
-    if (isWeekend(day)) weeklyOff += 1;
+    if (isOff(day)) weeklyOff += 1;
   }
 
   const holidays = await prisma.holiday.findMany({
@@ -1018,7 +1026,7 @@ async function payslipDaysFor(payslip: {
     select: { date: true },
   });
   const holidayKeys = new Set(holidays.map((holiday) => holiday.date.toISOString().slice(0, 10)));
-  const paidHolidays = holidays.filter((holiday) => !isWeekend(holiday.date)).length;
+  const paidHolidays = holidays.filter((holiday) => !isOff(holiday.date)).length;
 
   const unpaidLeaves = await prisma.leaveRequest.findMany({
     where: {
@@ -1037,7 +1045,7 @@ async function payslipDaysFor(payslip: {
     const to = leave.endDate > end ? end : leave.endDate;
     if (from > to) continue;
     for (const day of eachUtcDay(from, to)) {
-      if (isWeekend(day) || holidayKeys.has(day.toISOString().slice(0, 10))) continue;
+      if (isOff(day) || holidayKeys.has(day.toISOString().slice(0, 10))) continue;
       lwp += 1;
     }
   }
