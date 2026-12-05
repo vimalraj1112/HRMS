@@ -1,7 +1,7 @@
 import type { CandidateStatus } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma, demoCompanyId } from '../helpers/db';
 import { dashboardRouter } from '../../src/modules/dashboard/dashboard.routes';
 import { v1Router } from '../../src/routes';
 import { addUtcDays, toDateInputValue, todayUtc } from '../../src/utils/workdays';
@@ -62,7 +62,7 @@ describe('/api/v1/dashboard', () => {
     expect(employeeRecordId).not.toBe('');
 
     await prisma.payrollRun.upsert({
-      where: { month_year: { month: FIXTURE.month, year: FIXTURE.year } },
+      where: { companyId_month_year: { companyId: await demoCompanyId(), month: FIXTURE.month, year: FIXTURE.year } },
       update: { status: 'PROCESSED', employeeCount: 2, totalNetSalary: 50000 },
       create: { month: FIXTURE.month, year: FIXTURE.year, status: 'PROCESSED', employeeCount: 2, totalNetSalary: 50000 },
     });

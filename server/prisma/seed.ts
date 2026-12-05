@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { prisma } from '../src/config/prisma';
+import { currentCompanyId, runAsSystem, runWithCompany } from '../src/config/tenancy';
+import { provisionCompanyDefaults } from '../src/modules/companies/company-defaults';
 import { calculateStatutory, resolvePtState } from '../src/modules/payroll/statutory';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -425,7 +427,34 @@ const EMPLOYEES: SeedEmployee[] = [
   },
 ];
 
+/**
+ * Demo data lives in one demo company. Every record below is created inside
+ * that company's context, so it is tagged with its id like real data.
+ */
+export const DEMO_COMPANY_SLUG = 'superlink';
+
 export async function runSeed(): Promise<void> {
+  const company = await runAsSystem(() =>
+    prisma.company.upsert({
+      where: { slug: DEMO_COMPANY_SLUG },
+      update: {},
+      create: {
+        name: 'SuperLink IT Services',
+        slug: DEMO_COMPANY_SLUG,
+        email: SUPER_ADMIN_EMAIL,
+        employeeCodePrefix: 'SL',
+        status: 'ACTIVE',
+        emailVerifiedAt: new Date(),
+        approvedAt: new Date(),
+      },
+    }),
+  );
+  await runWithCompany(company.id, seedCompanyData);
+}
+
+async function seedCompanyData(): Promise<void> {
+  const companyId = currentCompanyId();
+  await provisionCompanyDefaults();
   // Demo data is opt-in, and never with the public demo passwords in production.
   const passwords = [SUPER_ADMIN_PASSWORD, HR_ADMIN_PASSWORD, DEFAULT_PASSWORD];
   if (process.env.NODE_ENV === 'production' && passwords.some((value) => value === 'ChangeMe@123')) {
@@ -436,7 +465,7 @@ export async function runSeed(): Promise<void> {
   const departmentMap = new Map<string, string>();
   for (const department of DEPARTMENTS) {
     const record = await prisma.department.upsert({
-      where: { code: department.code },
+      where: { companyId_code: { companyId, code: department.code } },
       update: { name: department.name, description: department.description },
       create: department,
     });
@@ -447,7 +476,7 @@ export async function runSeed(): Promise<void> {
   const designationMap = new Map<string, string>();
   for (const designation of DESIGNATIONS) {
     const record = await prisma.designation.upsert({
-      where: { code: designation.code },
+      where: { companyId_code: { companyId, code: designation.code } },
       update: { name: designation.name, level: designation.level },
       create: designation,
     });
@@ -458,7 +487,7 @@ export async function runSeed(): Promise<void> {
   const leaveTypeMap = new Map<string, string>();
   for (const leaveType of LEAVE_TYPES) {
     const record = await prisma.leaveType.upsert({
-      where: { code: leaveType.code },
+      where: { companyId_code: { companyId, code: leaveType.code } },
       update: {
         name: leaveType.name,
         annualQuota: leaveType.annualQuota,
@@ -484,7 +513,7 @@ export async function runSeed(): Promise<void> {
   for (const year of [CURRENT_YEAR, CURRENT_YEAR + 1]) {
     for (const holiday of holidaysForYear(year)) {
       await prisma.holiday.upsert({
-        where: { name_date: { name: holiday.name, date: holiday.date } },
+        where: { companyId_name_date: { companyId, name: holiday.name, date: holiday.date } },
         update: { type: holiday.type },
         create: { name: holiday.name, date: holiday.date, type: holiday.type },
       });
@@ -499,7 +528,7 @@ export async function runSeed(): Promise<void> {
     const passwordHash = await bcrypt.hash(entry.password, SALT_ROUNDS);
 
     const employee = await prisma.employee.upsert({
-      where: { employeeCode: entry.employeeCode },
+      where: { companyId_employeeCode: { companyId, employeeCode: entry.employeeCode } },
       update: {
         firstName: entry.firstName,
         lastName: entry.lastName,
@@ -810,7 +839,7 @@ export async function runSeed(): Promise<void> {
     { code: 'MOR6', name: 'Morning (6-day week)', startTime: '07:00', endTime: '16:00', weeklyOffDays: [0], color: 'sky', assign: ['nisha@superlink.local', 'sameer@superlink.local'] },
     { code: 'NGT', name: 'Night shift', startTime: '22:00', endTime: '07:00', weeklyOffDays: [0, 6], color: 'violet', assign: ['lakshmi@superlink.local'] },
   ];
-  const general = await prisma.shift.findUnique({ where: { code: 'GEN' } });
+  const general = await prisma.shift.findFirst({ where: { code: 'GEN' } });
   if (!general) {
     await prisma.shift.create({
       data: { code: 'GEN', name: 'General shift', startTime: '09:30', endTime: '18:30', weeklyOffDays: [0, 6], isDefault: true },
@@ -818,7 +847,7 @@ export async function runSeed(): Promise<void> {
   }
   for (const definition of SHIFTS) {
     const { assign, ...fields } = definition;
-    const shift = await prisma.shift.upsert({ where: { code: fields.code }, create: fields, update: fields });
+    const shift = await prisma.shift.upsert({ where: { companyId_code: { companyId, code: fields.code } }, create: fields, update: fields });
     const ids = createdEmployees.filter((entry) => assign.includes(entry.email)).map((entry) => entry.id);
     await prisma.shiftAssignment.deleteMany({ where: { employeeId: { in: ids } } });
     await prisma.shiftAssignment.createMany({
@@ -843,7 +872,7 @@ export async function runSeed(): Promise<void> {
   for (const item of ASSETS) {
     const holder = item.assignTo === null ? undefined : createdEmployees[item.assignTo];
     const asset = await prisma.asset.upsert({
-      where: { assetTag: item.tag },
+      where: { companyId_assetTag: { companyId, assetTag: item.tag } },
       update: { name: item.name, category: item.category, brand: item.brand, model: item.model },
       create: {
         assetTag: item.tag,

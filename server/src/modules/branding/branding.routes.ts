@@ -1,6 +1,8 @@
 import { Router } from 'express';
-import { getLogoController } from './branding.controller';
+import { systemContext } from '../../middleware/auth.middleware';
+import { getCompanyLogoController } from './branding.controller';
 
 export const brandingRouter = Router();
 
-brandingRouter.get('/logo', getLogoController);
+brandingRouter.use(systemContext);
+brandingRouter.get('/companies/:companyId/logo', getCompanyLogoController);

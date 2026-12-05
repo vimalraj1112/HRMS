@@ -1,5 +1,6 @@
 import { AuditAction, type Prisma, type SystemSetting } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { currentCompanyId } from '../../config/tenancy';
 import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import { recordAudit, redactForAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
@@ -25,7 +26,7 @@ interface DefaultSetting {
 }
 
 const DEFAULT_SETTINGS: DefaultSetting[] = [
-  { key: 'companyName', value: 'Superlink', description: 'Legal name of the organisation' },
+  { key: 'companyName', value: 'My Company', description: 'Legal name of the organisation' },
   { key: 'defaultCurrency', value: 'INR', description: 'Currency used for salaries and payroll' },
   { key: 'workingDaysPerWeek', value: 5, description: 'Working days expected each week' },
   { key: 'weekendDays', value: ['sat', 'sun'], description: 'Days treated as the weekly off' },
@@ -57,7 +58,12 @@ async function ensureDefaults(): Promise<void> {
   const count = await prisma.systemSetting.count();
   if (count > 0) return;
 
-  await prisma.systemSetting.createMany({ data: DEFAULT_SETTINGS, skipDuplicates: true });
+  // Each company starts with its own registered name rather than a fixed default.
+  const company = await prisma.company.findUnique({ where: { id: currentCompanyId() }, select: { name: true } });
+  const data = DEFAULT_SETTINGS.map((setting) =>
+    setting.key === 'companyName' && company ? { ...setting, value: company.name } : setting,
+  );
+  await prisma.systemSetting.createMany({ data, skipDuplicates: true });
 }
 
 export async function listSettings(actor: Actor): Promise<SettingView[]> {
@@ -74,7 +80,7 @@ export async function listSettings(actor: Actor): Promise<SettingView[]> {
 export async function getSetting(key: string, actor: Actor): Promise<SettingView> {
   await ensureDefaults();
 
-  const setting = await prisma.systemSetting.findUnique({ where: { key } });
+  const setting = await prisma.systemSetting.findFirst({ where: { key } });
   if (!setting) throw ApiError.notFound('Setting not found');
 
   if (!hasPermission(actor.role, PERMISSIONS.SETTINGS_MANAGE) && !CORE_SETTING_KEYS.has(key)) {
@@ -90,7 +96,7 @@ export async function updateSetting(
   actor: Actor,
   meta: RequestMeta,
 ): Promise<SettingView> {
-  const existing = await prisma.systemSetting.findUnique({ where: { key } });
+  const existing = await prisma.systemSetting.findFirst({ where: { key } });
   const schema = isSettingKey(key) ? SETTING_VALUE_SCHEMAS[key] : undefined;
 
   if (!existing && !schema) throw ApiError.unprocessable(`Unknown setting "${key}"`);
@@ -110,10 +116,15 @@ export async function updateSetting(
   }
 
   const setting = await prisma.systemSetting.upsert({
-    where: { key },
+    where: { companyId_key: { companyId: currentCompanyId(), key } },
     update: { value, description: body.description, updatedById: actor.id },
     create: { key, value, description: body.description ?? null, updatedById: actor.id },
   });
+
+  // The company record carries the name shown in the header, emails and the platform console.
+  if (key === 'companyName' && typeof value === 'string') {
+    await prisma.company.update({ where: { id: currentCompanyId() }, data: { name: value } });
+  }
 
   await recordAudit({
     userId: actor.id,
@@ -132,10 +143,10 @@ export async function updateSetting(
 export async function deleteSetting(key: string, actor: Actor, meta: RequestMeta): Promise<{ key: string }> {
   if (CORE_SETTING_KEYS.has(key)) throw ApiError.unprocessable('This setting cannot be deleted');
 
-  const existing = await prisma.systemSetting.findUnique({ where: { key } });
+  const existing = await prisma.systemSetting.findFirst({ where: { key } });
   if (!existing) throw ApiError.notFound('Setting not found');
 
-  await prisma.systemSetting.delete({ where: { key } });
+  await prisma.systemSetting.deleteMany({ where: { key } });
 
   await recordAudit({
     userId: actor.id,

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { addUtcDays, startOfUtcDay, toDateInputValue } from '../../src/utils/workdays';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
 
@@ -104,7 +104,7 @@ describe('/api/v1/checklists', () => {
   });
 
   it('runs an exit: notice status, asset return, settlement estimate and cancellation', async () => {
-    const leaver = await prisma.employee.findUniqueOrThrow({ where: { email: LEAVER_EMAIL }, select: { id: true, status: true } });
+    const leaver = await prisma.employee.findFirstOrThrow({ where: { email: LEAVER_EMAIL }, select: { id: true, status: true } });
     const asset = await prisma.asset.create({
       data: { assetTag: 'CHK-LAP-01', name: 'Exit test laptop', category: 'LAPTOP', status: 'ASSIGNED', assignedAt: new Date() },
     });

@@ -2,6 +2,7 @@ import { AuditAction, EmailProvider, EmailStatus, type EmailConfig, type Prisma 
 import { env } from '../../config/env';
 import { logger } from '../../config/logger';
 import { prisma } from '../../config/prisma';
+import { currentCompanyIdOrNull, runAsSystem } from '../../config/tenancy';
 import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
 import { buildPaginationMeta } from '../../utils/apiResponse';
@@ -15,7 +16,6 @@ export interface Actor {
   email: string;
 }
 
-const CONFIG_ID = 'default';
 const MAX_ATTEMPTS = 3;
 /** Wait before the 2nd and 3rd attempt. */
 const RETRY_DELAYS_MS = [30_000, 120_000];
@@ -28,13 +28,36 @@ export type EmailCategory = 'NOTIFICATION' | 'PASSWORD_RESET' | 'PASSWORD_CHANGE
 
 /* ───────────────────────────── Configuration ───────────────────────────── */
 
-async function loadConfig(): Promise<EmailConfig | null> {
-  return prisma.emailConfig.findUnique({ where: { id: CONFIG_ID } });
+/**
+ * Each company has its own email configuration; the row without a company is
+ * the platform sender. A company that has not set up email (or turned it off)
+ * sends through the platform sender, so invitations and resets still arrive.
+ */
+type Scope = string | null;
+
+/** The company the current request works for, or null (platform) in a system context. */
+const currentScope = (): Scope => currentCompanyIdOrNull();
+
+async function loadConfig(scope: Scope = currentScope()): Promise<EmailConfig | null> {
+  return runAsSystem(() => prisma.emailConfig.findFirst({ where: { companyId: scope } }));
 }
 
-export async function companyName(): Promise<string> {
-  const setting = await prisma.systemSetting.findUnique({ where: { key: 'companyName' }, select: { value: true } });
-  return typeof setting?.value === 'string' && setting.value.trim() ? setting.value.trim() : env.APP_NAME;
+/** The configuration that will actually send for this company: its own, else the platform's. */
+async function resolveSender(scope: Scope): Promise<{ config: EmailConfig; transport: TransportSettings } | null> {
+  const own = await loadConfig(scope);
+  const ownTransport = transportFrom(own);
+  if (own && ownTransport) return { config: own, transport: ownTransport };
+  if (scope === null) return null;
+  const platform = await loadConfig(null);
+  const platformTransport = transportFrom(platform);
+  return platform && platformTransport ? { config: platform, transport: platformTransport } : null;
+}
+
+/** The company's display name for email greetings and subjects. */
+export async function companyName(scope: Scope = currentScope()): Promise<string> {
+  if (!scope) return env.APP_NAME;
+  const company = await prisma.company.findUnique({ where: { id: scope }, select: { name: true } });
+  return company?.name?.trim() || env.APP_NAME;
 }
 
 /** Ready-to-use transport settings, or null when email is off or incomplete. */
@@ -59,19 +82,30 @@ function transportFrom(config: EmailConfig | null): TransportSettings | null {
   return apiKey ? { provider: 'BREVO', apiKey, ...sender } : null;
 }
 
-export async function isEmailEnabled(): Promise<boolean> {
-  return transportFrom(await loadConfig()) !== null;
+export async function isEmailEnabled(scope: Scope = currentScope()): Promise<boolean> {
+  return (await resolveSender(scope)) !== null;
 }
 
-/** Whether in-app notifications should also be emailed. */
-export async function shouldEmailAlerts(): Promise<boolean> {
-  const config = await loadConfig();
-  return Boolean(config?.notifyOnAlerts) && transportFrom(config) !== null;
+/** Whether any sender at all (platform or any company) can deliver email. Used by the shared login page. */
+export async function anySenderConfigured(): Promise<boolean> {
+  const configs = await runAsSystem(() => prisma.emailConfig.findMany({ where: { provider: { not: EmailProvider.DISABLED } } }));
+  return configs.some((config) => transportFrom(config) !== null);
+}
+
+/** Whether in-app notifications should also be emailed (the company's own switch wins). */
+export async function shouldEmailAlerts(scope: Scope = currentScope()): Promise<boolean> {
+  const own = await loadConfig(scope);
+  if (own && !own.notifyOnAlerts) return false;
+  const sender = await resolveSender(scope);
+  return sender !== null && (own !== null || sender.config.notifyOnAlerts);
 }
 
 /** What the Settings page shows. Secrets are never returned, only whether one is stored. */
 export async function getEmailConfig() {
-  const config = await loadConfig();
+  const scope = currentScope();
+  const config = await loadConfig(scope);
+  const ownReady = transportFrom(config) !== null;
+  const usingPlatformSender = !ownReady && scope !== null && transportFrom(await loadConfig(null)) !== null;
   const brevoKey = decryptSecret(config?.brevoApiKeyEnc);
   return {
     provider: config?.provider ?? EmailProvider.DISABLED,
@@ -90,13 +124,16 @@ export async function getEmailConfig() {
       (config?.smtpPasswordEnc && decryptSecret(config.smtpPasswordEnc) === null) || (config?.brevoApiKeyEnc && brevoKey === null),
     ),
     notifyOnAlerts: config?.notifyOnAlerts ?? true,
-    isReady: transportFrom(config) !== null,
+    isReady: ownReady,
+    /** Email still goes out through the platform sender while this company has none of its own. */
+    usingPlatformSender,
     updatedAt: config?.updatedAt ?? null,
   };
 }
 
 export async function updateEmailConfig(body: UpdateEmailConfigBody, actor: Actor, meta: RequestMeta) {
-  const existing = await loadConfig();
+  const scope = currentScope();
+  const existing = await loadConfig(scope);
 
   const smtpPasswordEnc = body.smtpPassword ? encryptSecret(body.smtpPassword) : (existing?.smtpPasswordEnc ?? null);
   const brevoApiKeyEnc = body.brevoApiKey ? encryptSecret(body.brevoApiKey) : (existing?.brevoApiKeyEnc ?? null);
@@ -120,7 +157,11 @@ export async function updateEmailConfig(body: UpdateEmailConfigBody, actor: Acto
     updatedById: actor.id,
   } satisfies Prisma.EmailConfigUncheckedCreateInput;
 
-  await prisma.emailConfig.upsert({ where: { id: CONFIG_ID }, create: { id: CONFIG_ID, ...data }, update: data });
+  const saved = await runAsSystem(() =>
+    existing
+      ? prisma.emailConfig.update({ where: { id: existing.id }, data, select: { id: true } })
+      : prisma.emailConfig.create({ data: { ...data, companyId: scope }, select: { id: true } }),
+  );
 
   // Which secrets changed is recorded; their values never are.
   await recordAudit({
@@ -128,7 +169,7 @@ export async function updateEmailConfig(body: UpdateEmailConfigBody, actor: Acto
     userEmail: actor.email,
     action: AuditAction.SETTINGS_UPDATE,
     entity: 'EmailConfig',
-    entityId: CONFIG_ID,
+    entityId: saved.id,
     meta,
     oldValue: existing ? { provider: existing.provider, fromEmail: existing.fromEmail, notifyOnAlerts: existing.notifyOnAlerts } : null,
     newValue: {
@@ -152,11 +193,15 @@ const errorMessage = (error: unknown): string => (error instanceof Error ? error
  * retried with a back-off until MAX_ATTEMPTS.
  */
 async function attemptDelivery(id: string): Promise<void> {
+  return runAsSystem(() => deliverOne(id));
+}
+
+async function deliverOne(id: string): Promise<void> {
   try {
     const row = await prisma.emailLog.findUnique({ where: { id } });
     if (!row || row.status !== EmailStatus.QUEUED || !row.htmlBody) return;
 
-    const transport = transportFrom(await loadConfig());
+    const transport = (await resolveSender(row.companyId))?.transport ?? null;
     const attempts = row.attempts + 1;
 
     if (!transport) {
@@ -212,6 +257,8 @@ async function attemptDelivery(id: string): Promise<void> {
 }
 
 export interface QueueEmailInput {
+  /** Which company sends it; defaults to the current company (none in a system context). */
+  companyId?: string | null;
   to: string;
   toName?: string | null;
   category: EmailCategory;
@@ -225,12 +272,14 @@ export interface QueueEmailInput {
  */
 export async function queueEmail(input: QueueEmailInput): Promise<boolean> {
   try {
-    const config = await loadConfig();
-    const transport = transportFrom(config);
-    if (!config || !transport) return false;
+    const scope = input.companyId !== undefined ? input.companyId : currentScope();
+    const sender = await resolveSender(scope);
+    if (!sender) return false;
+    const { transport } = sender;
 
-    const row = await prisma.emailLog.create({
+    const row = await runAsSystem(() => prisma.emailLog.create({
       data: {
+        companyId: scope,
         toEmail: input.to,
         toName: input.toName ?? null,
         subject: input.email.subject.slice(0, 200),
@@ -240,7 +289,7 @@ export async function queueEmail(input: QueueEmailInput): Promise<boolean> {
         provider: transport.provider,
       },
       select: { id: true },
-    });
+    }));
 
     const job = attemptDelivery(row.id);
     // Tests need the first attempt finished before they assert; the app does not wait.
@@ -258,19 +307,31 @@ export async function queueEmailToUser(
   category: EmailCategory,
   render: (recipient: { name: string | null; companyName: string }) => RenderedEmail,
 ): Promise<boolean> {
+  // The user's own company sends the email. In a company context the lookup is
+  // already limited to that company, so another company's user is never found.
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { email: true, status: true, employee: { select: { firstName: true, lastName: true } } },
+    select: { email: true, status: true, companyId: true, employee: { select: { firstName: true, lastName: true } } },
   });
   if (!user || user.status !== 'ACTIVE') return false;
 
   const name = user.employee?.firstName ?? null;
   const fullName = user.employee ? `${user.employee.firstName} ${user.employee.lastName}`.trim() : null;
-  return queueEmail({ to: user.email, toName: fullName, category, email: render({ name, companyName: await companyName() }) });
+  return queueEmail({
+    companyId: user.companyId,
+    to: user.email,
+    toName: fullName,
+    category,
+    email: render({ name, companyName: await companyName(user.companyId) }),
+  });
 }
 
 /** On start-up: resume recent queued emails, give up on stale ones. */
 export async function resumePendingEmails(): Promise<void> {
+  return runAsSystem(resumeAll);
+}
+
+async function resumeAll(): Promise<void> {
   try {
     const cutoff = new Date(Date.now() - RESUME_WINDOW_MS);
     await prisma.emailLog.updateMany({
@@ -293,41 +354,48 @@ export async function resumePendingEmails(): Promise<void> {
 
 /** Sends immediately (not queued) so the admin sees the real result straight away. */
 export async function sendTestEmail(to: string, actor: Actor, meta: RequestMeta) {
-  const transport = transportFrom(await loadConfig());
+  const scope = currentScope();
+  const transport = transportFrom(await loadConfig(scope));
   if (!transport) throw ApiError.unprocessable('Save a complete email configuration before sending a test');
 
   const providerLabel = transport.provider === 'SMTP' ? `SMTP (${transport.host})` : 'Brevo';
   const email = testEmail({ companyName: await companyName(), provider: providerLabel });
-  const row = await prisma.emailLog.create({
-    data: { toEmail: to, subject: email.subject, category: 'TEST', provider: transport.provider, attempts: 1 },
-    select: { id: true },
-  });
+  const row = await runAsSystem(() =>
+    prisma.emailLog.create({
+      data: { companyId: scope, toEmail: to, subject: email.subject, category: 'TEST', provider: transport.provider, attempts: 1 },
+      select: { id: true },
+    }),
+  );
 
   try {
     const result = await deliver(transport, { to: { email: to }, ...email });
-    await prisma.emailLog.update({
-      where: { id: row.id },
-      data: { status: EmailStatus.SENT, providerMessageId: result.messageId, sentAt: new Date() },
-    });
+    await runAsSystem(() =>
+      prisma.emailLog.update({
+        where: { id: row.id },
+        data: { status: EmailStatus.SENT, providerMessageId: result.messageId, sentAt: new Date() },
+      }),
+    );
     await recordAudit({
       userId: actor.id,
       userEmail: actor.email,
       action: AuditAction.SETTINGS_UPDATE,
       entity: 'EmailConfig',
-      entityId: CONFIG_ID,
+      entityId: null,
       meta,
       newValue: { event: 'TEST_EMAIL', provider: transport.provider, to },
     });
     return { sent: true as const, provider: transport.provider, messageId: result.messageId };
   } catch (error) {
     const message = errorMessage(error);
-    await prisma.emailLog.update({ where: { id: row.id }, data: { status: EmailStatus.FAILED, error: message } });
+    await runAsSystem(() => prisma.emailLog.update({ where: { id: row.id }, data: { status: EmailStatus.FAILED, error: message } }));
     throw ApiError.unprocessable(`The test email could not be sent: ${message}`);
   }
 }
 
 export async function listEmailLogs(query: ListEmailLogsQuery) {
   const where: Prisma.EmailLogWhereInput = {
+    // A company sees its own emails; the platform console sees platform emails only.
+    companyId: currentScope(),
     ...(query.status ? { status: query.status } : {}),
     ...(query.search
       ? {
@@ -371,7 +439,7 @@ export async function listEmailLogs(query: ListEmailLogsQuery) {
 }
 
 export async function retryEmail(id: string) {
-  const row = await prisma.emailLog.findUnique({ where: { id }, select: { id: true, status: true, htmlBody: true } });
+  const row = await prisma.emailLog.findFirst({ where: { id, companyId: currentScope() }, select: { id: true, status: true, htmlBody: true } });
   if (!row) throw ApiError.notFound('Email not found');
   if (row.status !== EmailStatus.FAILED) throw ApiError.conflict('Only failed emails can be retried');
   if (!row.htmlBody) throw ApiError.unprocessable('This email can no longer be retried');

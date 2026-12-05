@@ -85,7 +85,7 @@ export async function updateTemplate(id: string, body: UpdateTemplateBody, actor
 /* ───────────────────────────── Starting checklists ───────────────────────────── */
 
 async function templateItems(kind: ChecklistKind) {
-  const template = await prisma.checklistTemplate.findUnique({
+  const template = await prisma.checklistTemplate.findFirst({
     where: { kind },
     include: { items: { orderBy: { sortOrder: 'asc' } } },
   });

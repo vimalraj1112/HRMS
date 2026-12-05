@@ -315,10 +315,137 @@ enum AssetStatus {
   LOST
 }
 
+// ── Companies (tenants) ──────────────────────────────────────
+
+/// Where a company is in its sign-up journey. Only ACTIVE companies can sign in.
+enum CompanyStatus {
+  PENDING_VERIFICATION
+  PENDING_APPROVAL
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+/**
+ * One customer organisation. Every company-owned row carries its id in
+ * `company_id`; the API scopes every query to the signed-in user's company.
+ */
+model Company {
+  id                 String        @id @default(uuid()) @db.Uuid
+  name               String        @db.VarChar(160)
+  /// Short unique handle, derived from the name at registration.
+  slug               String        @unique @db.VarChar(80)
+  email              String        @db.VarChar(160)
+  phone              String?       @db.VarChar(25)
+  address            String?       @db.VarChar(500)
+  logoKey            String?       @map("logo_key") @db.VarChar(512)
+  /// Letters in front of auto-generated employee codes, e.g. "SL" for SL0001.
+  employeeCodePrefix String        @default("EMP") @map("employee_code_prefix") @db.VarChar(6)
+  status             CompanyStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt    DateTime?     @map("email_verified_at")
+  approvedAt         DateTime?     @map("approved_at")
+  approvedById       String?       @map("approved_by_id") @db.Uuid
+  statusReason       String?       @map("status_reason") @db.VarChar(500)
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  invitations              CompanyInvitation[]
+  verificationTokens       CompanyVerificationToken[]
+  departments              Department[]
+  designations             Designation[]
+  employees                Employee[]
+  attendances              Attendance[]
+  leaveTypes               LeaveType[]
+  leaveBalances            LeaveBalance[]
+  leaveRequests            LeaveRequest[]
+  holidays                 Holiday[]
+  employeeDocuments        EmployeeDocument[]
+  assets                   Asset[]
+  assetAssignments         AssetAssignment[]
+  salaryStructures         SalaryStructure[]
+  payrollRuns              PayrollRun[]
+  payslips                 Payslip[]
+  jobOpenings              JobOpening[]
+  candidates               Candidate[]
+  interviews               Interview[]
+  offers                   Offer[]
+  goals                    Goal[]
+  keyPerformanceIndicators KeyPerformanceIndicator[]
+  performanceReviews       PerformanceReview[]
+  announcements            Announcement[]
+  announcementReads        AnnouncementRead[]
+  notifications            Notification[]
+  systemSettings           SystemSetting[]
+  shifts                   Shift[]
+  shiftAssignments         ShiftAssignment[]
+  compOffCredits           CompOffCredit[]
+  leaveEncashments         LeaveEncashment[]
+  attendanceRequests       AttendanceRequest[]
+  checklistTemplates       ChecklistTemplate[]
+  checklistTemplateItems   ChecklistTemplateItem[]
+  employeeChecklists       EmployeeChecklist[]
+  checklistTasks           ChecklistTask[]
+  users                    User[]
+  auditLogs                AuditLog[]
+  emailLogs                EmailLog[]
+  emailConfig              EmailConfig?
+
+  @@index([status])
+  @@map("companies")
+}
+
+/// Confirms the address a company registered with. Only a SHA-256 hash of the token is stored.
+model CompanyVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("company_verification_tokens")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+/**
+ * An emailed invitation to join one company. Accepting it activates the
+ * account in that company only. Only a hash of the token is stored.
+ */
+model CompanyInvitation {
+  id          String           @id @default(uuid()) @db.Uuid
+  companyId   String           @map("company_id") @db.Uuid
+  email       String           @db.VarChar(160)
+  firstName   String           @map("first_name") @db.VarChar(80)
+  lastName    String           @map("last_name") @db.VarChar(80)
+  role        Role             @default(EMPLOYEE)
+  tokenHash   String           @unique @map("token_hash") @db.VarChar(128)
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime         @map("expires_at")
+  invitedById String?          @map("invited_by_id") @db.Uuid
+  acceptedAt  DateTime?        @map("accepted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([email])
+  @@map("company_invitations")
+}
+
 // ── Identity & access ────────────────────────────────────────
 
 model User {
   id                  String     @id @default(uuid()) @db.Uuid
+  companyId           String?    @map("company_id") @db.Uuid
   email               String     @unique @db.VarChar(160)
   passwordHash        String     @map("password_hash") @db.VarChar(255)
   role                Role       @default(EMPLOYEE)
@@ -330,6 +457,8 @@ model User {
   passwordChangedAt   DateTime?  @map("password_changed_at")
   mustChangePassword  Boolean    @default(false) @map("must_change_password")
   tokenVersion        Int        @default(0) @map("token_version")
+  /// Platform operator: manages companies, never reads company HR data. Has no companyId.
+  isPlatformAdmin     Boolean    @default(false) @map("is_platform_admin")
   createdAt           DateTime   @default(now()) @map("created_at")
   updatedAt           DateTime   @updatedAt @map("updated_at")
 
@@ -355,8 +484,11 @@ model User {
   updatedSettings         SystemSetting[]      @relation("SettingUpdatedBy")
   passwordResetTokens     PasswordResetToken[]
 
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([role])
   @@index([status])
+  @@index([companyId])
   @@map("users")
 }
 
@@ -381,8 +513,9 @@ model RefreshToken {
 
 model Department {
   id          String   @id @default(uuid()) @db.Uuid
-  name        String   @unique @db.VarChar(120)
-  code        String   @unique @db.VarChar(20)
+  companyId   String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  code        String   @db.VarChar(20)
   description String?  @db.Text
   headId      String?  @map("head_id") @db.Uuid
   isActive    Boolean  @default(true) @map("is_active")
@@ -395,14 +528,20 @@ model Department {
   jobOpenings   JobOpening[]
   offers        Offer[]        @relation("OfferDepartment")
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, name])
+  @@unique([companyId, code])
   @@index([isActive])
+  @@index([companyId])
   @@map("departments")
 }
 
 model Designation {
   id          String   @id @default(uuid()) @db.Uuid
-  name        String   @unique @db.VarChar(120)
-  code        String   @unique @db.VarChar(20)
+  companyId   String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  code        String   @db.VarChar(20)
   level       Int?
   description String?  @db.Text
   isActive    Boolean  @default(true) @map("is_active")
@@ -414,17 +553,23 @@ model Designation {
   jobOpenings   JobOpening[]
   offers        Offer[]        @relation("OfferDesignation")
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, name])
+  @@unique([companyId, code])
   @@index([isActive])
+  @@index([companyId])
   @@map("designations")
 }
 
 model Employee {
   id                    String         @id @default(uuid()) @db.Uuid
-  employeeCode          String         @unique @map("employee_code") @db.VarChar(20)
+  companyId             String         @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  employeeCode          String         @map("employee_code") @db.VarChar(20)
   firstName             String         @map("first_name") @db.VarChar(80)
   middleName            String?        @map("middle_name") @db.VarChar(80)
   lastName              String         @map("last_name") @db.VarChar(80)
-  email                 String         @unique @db.VarChar(160)
+  email                 String         @db.VarChar(160)
   phone                 String?        @db.VarChar(25)
   gender                Gender?
   dateOfBirth           DateTime?      @map("date_of_birth") @db.Date
@@ -490,12 +635,17 @@ model Employee {
   assetsAssigned      Asset[]             @relation("AssetAssignedTo")
   assetAssignments    AssetAssignment[]   @relation("AssetAssignmentEmployee")
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, employeeCode])
+  @@unique([companyId, email])
   @@index([departmentId])
   @@index([designationId])
   @@index([managerId])
   @@index([status])
   @@index([joiningDate])
   @@index([lastName, firstName])
+  @@index([companyId])
   @@map("employees")
 }
 
@@ -503,6 +653,7 @@ model Employee {
 
 model Attendance {
   id              String           @id @default(uuid()) @db.Uuid
+  companyId       String           @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId      String           @map("employee_id") @db.Uuid
   date            DateTime         @db.Date
   checkIn         DateTime?        @map("check_in")
@@ -530,9 +681,12 @@ model Attendance {
   correctionRequests AttendanceRequest[]
   markedBy           Employee?           @relation("AttendanceMarkedBy", fields: [correctedById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@unique([employeeId, date])
   @@index([date, status])
   @@index([employeeId, date])
+  @@index([companyId])
   @@map("attendance")
 }
 
@@ -540,8 +694,9 @@ model Attendance {
 
 model LeaveType {
   id                 String       @id @default(uuid()) @db.Uuid
-  name               String       @unique @db.VarChar(80)
-  code               String       @unique @db.VarChar(20)
+  companyId          String       @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  name               String       @db.VarChar(80)
+  code               String       @db.VarChar(20)
   description        String?      @db.Text
   unit               LeaveUnit    @default(DAYS)
   annualQuota        Decimal      @default(0) @map("annual_quota") @db.Decimal(6, 2)
@@ -571,12 +726,18 @@ model LeaveType {
   compOffs    CompOffCredit[]
   encashments LeaveEncashment[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, name])
+  @@unique([companyId, code])
   @@index([isActive])
+  @@index([companyId])
   @@map("leave_types")
 }
 
 model LeaveBalance {
   id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId     String   @map("employee_id") @db.Uuid
   leaveTypeId    String   @map("leave_type_id") @db.Uuid
   year           Int
@@ -590,13 +751,17 @@ model LeaveBalance {
   employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@unique([employeeId, leaveTypeId, year])
   @@index([employeeId, year])
+  @@index([companyId])
   @@map("leave_balances")
 }
 
 model LeaveRequest {
   id                 String             @id @default(uuid()) @db.Uuid
+  companyId          String             @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId         String             @map("employee_id") @db.Uuid
   leaveTypeId        String             @map("leave_type_id") @db.Uuid
   startDate          DateTime           @map("start_date") @db.Date
@@ -629,9 +794,12 @@ model LeaveRequest {
   manager    Employee? @relation("LeaveManager", fields: [managerId], references: [id], onDelete: SetNull)
   hrApprover User?     @relation("LeaveHrApprover", fields: [hrApproverId], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, status])
   @@index([status, startDate])
   @@index([managerId, managerStage])
+  @@index([companyId])
   @@map("leave_requests")
 }
 
@@ -639,6 +807,7 @@ model LeaveRequest {
 
 model Holiday {
   id          String      @id @default(uuid()) @db.Uuid
+  companyId   String      @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   name        String      @db.VarChar(120)
   date        DateTime    @db.Date
   type        HolidayType @default(PUBLIC)
@@ -647,9 +816,12 @@ model Holiday {
   createdAt   DateTime    @default(now()) @map("created_at")
   updatedAt   DateTime    @updatedAt @map("updated_at")
 
-  @@unique([name, date])
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, name, date])
   @@index([date])
   @@index([isActive])
+  @@index([companyId])
   @@map("holidays")
 }
 
@@ -657,6 +829,7 @@ model Holiday {
 
 model EmployeeDocument {
   id           String       @id @default(uuid()) @db.Uuid
+  companyId    String       @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId   String       @map("employee_id") @db.Uuid
   type         DocumentType
   title        String       @db.VarChar(160)
@@ -678,8 +851,11 @@ model EmployeeDocument {
   uploadedBy User?    @relation("DocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
   verifiedBy User?    @relation("DocumentVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, type])
   @@index([deletedAt])
+  @@index([companyId])
   @@map("employee_documents")
 }
 
@@ -687,12 +863,13 @@ model EmployeeDocument {
 
 model Asset {
   id                 String        @id @default(uuid()) @db.Uuid
-  assetTag           String        @unique @map("asset_tag") @db.VarChar(40)
+  companyId          String        @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  assetTag           String        @map("asset_tag") @db.VarChar(40)
   name               String        @db.VarChar(160)
   category           AssetCategory
   brand              String?       @db.VarChar(80)
   model              String?       @db.VarChar(120)
-  serialNumber       String?       @unique @map("serial_number") @db.VarChar(120)
+  serialNumber       String?       @map("serial_number") @db.VarChar(120)
   status             AssetStatus   @default(AVAILABLE)
   purchaseDate       DateTime?     @map("purchase_date") @db.Date
   purchaseCost       Decimal?      @map("purchase_cost") @db.Decimal(12, 2)
@@ -710,10 +887,15 @@ model Asset {
   createdBy        User?             @relation("AssetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   assignments      AssetAssignment[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, assetTag])
+  @@unique([companyId, serialNumber])
   @@index([status])
   @@index([category])
   @@index([assignedEmployeeId])
   @@index([deletedAt])
+  @@index([companyId])
   @@map("assets")
 }
 
@@ -721,6 +903,7 @@ model Asset {
 // keeping full history means an asset can move between employees safely.
 model AssetAssignment {
   id               String    @id @default(uuid()) @db.Uuid
+  companyId        String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   assetId          String    @map("asset_id") @db.Uuid
   employeeId       String    @map("employee_id") @db.Uuid
   assignedById     String?   @map("assigned_by_id") @db.Uuid
@@ -739,9 +922,12 @@ model AssetAssignment {
   assignedBy User?    @relation("AssetAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
   returnedBy User?    @relation("AssetAssignmentReturnedBy", fields: [returnedById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([assetId, returnedAt])
   @@index([employeeId, returnedAt])
   @@index([returnedAt])
+  @@index([companyId])
   @@map("asset_assignments")
 }
 
@@ -749,6 +935,7 @@ model AssetAssignment {
 
 model SalaryStructure {
   id                 String    @id @default(uuid()) @db.Uuid
+  companyId          String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId         String    @map("employee_id") @db.Uuid
   effectiveFrom      DateTime  @map("effective_from") @db.Date
   effectiveTo        DateTime? @map("effective_to") @db.Date
@@ -774,13 +961,17 @@ model SalaryStructure {
   employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   createdBy User?    @relation("SalaryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, effectiveFrom])
   @@index([isActive])
+  @@index([companyId])
   @@map("salary_structures")
 }
 
 model PayrollRun {
   id               String        @id @default(uuid()) @db.Uuid
+  companyId        String        @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   month            Int
   year             Int
   status           PayrollStatus @default(DRAFT)
@@ -798,13 +989,17 @@ model PayrollRun {
   processedBy User?     @relation("PayrollProcessedBy", fields: [processedById], references: [id], onDelete: SetNull)
   payslips    Payslip[]
 
-  @@unique([month, year])
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, month, year])
   @@index([status])
+  @@index([companyId])
   @@map("payroll_runs")
 }
 
 model Payslip {
   id                 String        @id @default(uuid()) @db.Uuid
+  companyId          String        @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId         String        @map("employee_id") @db.Uuid
   payrollRunId       String?       @map("payroll_run_id") @db.Uuid
   month              Int
@@ -844,9 +1039,12 @@ model Payslip {
   payrollRun  PayrollRun? @relation(fields: [payrollRunId], references: [id], onDelete: SetNull)
   generatedBy User?       @relation("PayslipGeneratedBy", fields: [generatedById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@unique([employeeId, month, year])
   @@index([month, year])
   @@index([status])
+  @@index([companyId])
   @@map("payslips")
 }
 
@@ -854,6 +1052,7 @@ model Payslip {
 
 model JobOpening {
   id              String         @id @default(uuid()) @db.Uuid
+  companyId       String         @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   title           String         @db.VarChar(160)
   departmentId    String?        @map("department_id") @db.Uuid
   designationId   String?        @map("designation_id") @db.Uuid
@@ -881,17 +1080,21 @@ model JobOpening {
   candidates    Candidate[]
   offers        Offer[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([status])
   @@index([departmentId])
+  @@index([companyId])
   @@map("job_openings")
 }
 
 model Candidate {
   id                 String          @id @default(uuid()) @db.Uuid
+  companyId          String          @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   jobOpeningId       String?         @map("job_opening_id") @db.Uuid
   firstName          String          @map("first_name") @db.VarChar(80)
   lastName           String          @map("last_name") @db.VarChar(80)
-  email              String          @unique @db.VarChar(160)
+  email              String          @db.VarChar(160)
   phone              String?         @db.VarChar(25)
   currentCompany     String?         @map("current_company") @db.VarChar(120)
   currentDesignation String?         @map("current_designation") @db.VarChar(120)
@@ -915,13 +1118,18 @@ model Candidate {
   interviews    Interview[]
   offers        Offer[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, email])
   @@index([status])
   @@index([jobOpeningId, status])
+  @@index([companyId])
   @@map("candidates")
 }
 
 model Interview {
   id              String                   @id @default(uuid()) @db.Uuid
+  companyId       String                   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   candidateId     String                   @map("candidate_id") @db.Uuid
   interviewerId   String                   @map("interviewer_id") @db.Uuid
   round           Int                      @default(1)
@@ -942,14 +1150,18 @@ model Interview {
   candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   interviewer Employee  @relation("InterviewInterviewer", fields: [interviewerId], references: [id], onDelete: Restrict)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([candidateId, round])
   @@index([interviewerId, scheduledAt])
   @@index([status])
+  @@index([companyId])
   @@map("interviews")
 }
 
 model Offer {
   id            String      @id @default(uuid()) @db.Uuid
+  companyId     String      @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   candidateId   String      @map("candidate_id") @db.Uuid
   jobOpeningId  String?     @map("job_opening_id") @db.Uuid
   employeeId    String?     @map("employee_id") @db.Uuid
@@ -974,8 +1186,11 @@ model Offer {
   designation Designation? @relation("OfferDesignation", fields: [designationId], references: [id], onDelete: SetNull)
   createdBy   User?        @relation("OfferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([status])
   @@index([candidateId])
+  @@index([companyId])
   @@map("offers")
 }
 
@@ -983,6 +1198,7 @@ model Offer {
 
 model Goal {
   id          String     @id @default(uuid()) @db.Uuid
+  companyId   String     @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId  String     @map("employee_id") @db.Uuid
   title       String     @db.VarChar(200)
   description String?    @db.Text
@@ -1001,13 +1217,17 @@ model Goal {
   createdBy User?                     @relation("GoalCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   kpis      KeyPerformanceIndicator[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, status])
   @@index([dueDate])
+  @@index([companyId])
   @@map("goals")
 }
 
 model KeyPerformanceIndicator {
   id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   goalId       String   @map("goal_id") @db.Uuid
   title        String   @db.VarChar(200)
   description  String?  @db.Text
@@ -1021,12 +1241,16 @@ model KeyPerformanceIndicator {
 
   goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([goalId])
+  @@index([companyId])
   @@map("key_performance_indicators")
 }
 
 model PerformanceReview {
   id               String       @id @default(uuid()) @db.Uuid
+  companyId        String       @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId       String       @map("employee_id") @db.Uuid
   reviewerId       String       @map("reviewer_id") @db.Uuid
   period           ReviewPeriod @default(QUARTERLY)
@@ -1049,8 +1273,11 @@ model PerformanceReview {
   employee Employee @relation("ReviewEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
   reviewer Employee @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, periodEnd])
   @@index([reviewerId, status])
+  @@index([companyId])
   @@map("performance_reviews")
 }
 
@@ -1058,6 +1285,7 @@ model PerformanceReview {
 
 model Announcement {
   id            String               @id @default(uuid()) @db.Uuid
+  companyId     String               @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   title         String               @db.VarChar(200)
   content       String               @db.Text
   audience      AnnouncementAudience @default(ALL)
@@ -1078,13 +1306,17 @@ model Announcement {
   createdBy   User?              @relation("AnnouncementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   reads       AnnouncementRead[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([publishedAt])
   @@index([audience])
+  @@index([companyId])
   @@map("announcements")
 }
 
 model AnnouncementRead {
   id             String   @id @default(uuid()) @db.Uuid
+  companyId      String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   announcementId String   @map("announcement_id") @db.Uuid
   userId         String   @map("user_id") @db.Uuid
   readAt         DateTime @default(now()) @map("read_at")
@@ -1092,12 +1324,16 @@ model AnnouncementRead {
   announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@unique([announcementId, userId])
+  @@index([companyId])
   @@map("announcement_reads")
 }
 
 model Notification {
   id         String           @id @default(uuid()) @db.Uuid
+  companyId  String           @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   userId     String           @map("user_id") @db.Uuid
   employeeId String?          @map("employee_id") @db.Uuid
   type       NotificationType @default(INFO)
@@ -1113,7 +1349,10 @@ model Notification {
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   employee Employee? @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([userId, isRead, createdAt])
+  @@index([companyId])
   @@map("notifications")
 }
 
@@ -1121,6 +1360,7 @@ model Notification {
 
 model AuditLog {
   id        String      @id @default(uuid()) @db.Uuid
+  companyId String?     @map("company_id") @db.Uuid
   userId    String?     @map("user_id") @db.Uuid
   userEmail String?     @map("user_email") @db.VarChar(160)
   action    AuditAction
@@ -1135,15 +1375,19 @@ model AuditLog {
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([userId, createdAt])
   @@index([entity, entityId])
   @@index([action, createdAt])
+  @@index([companyId])
   @@map("audit_logs")
 }
 
 model SystemSetting {
   id          String   @id @default(uuid()) @db.Uuid
-  key         String   @unique @db.VarChar(80)
+  companyId   String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  key         String   @db.VarChar(80)
   value       Json
   description String?  @db.VarChar(255)
   updatedById String?  @map("updated_by_id") @db.Uuid
@@ -1152,6 +1396,10 @@ model SystemSetting {
 
   updatedBy User? @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, key])
+  @@index([companyId])
   @@map("system_settings")
 }
 
@@ -1169,7 +1417,8 @@ enum EmailStatus {
 
 /// Single-row outgoing email configuration, managed from Settings. Secrets are encrypted at rest.
 model EmailConfig {
-  id              String        @id @default("default") @db.VarChar(20)
+  id              String        @id @default(uuid()) @db.VarChar(40)
+  companyId       String?       @unique @map("company_id") @db.Uuid
   provider        EmailProvider @default(DISABLED)
   fromName        String        @default("") @map("from_name") @db.VarChar(120)
   fromEmail       String        @default("") @map("from_email") @db.VarChar(160)
@@ -1186,12 +1435,15 @@ model EmailConfig {
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
 
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@map("email_config")
 }
 
 /// One row per outgoing email. Bodies are kept only until the email is sent.
 model EmailLog {
   id                String        @id @default(uuid()) @db.Uuid
+  companyId         String?       @map("company_id") @db.Uuid
   toEmail           String        @map("to_email") @db.VarChar(160)
   toName            String?       @map("to_name") @db.VarChar(160)
   subject           String        @db.VarChar(200)
@@ -1206,8 +1458,11 @@ model EmailLog {
   createdAt         DateTime      @default(now()) @map("created_at")
   sentAt            DateTime?     @map("sent_at")
 
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([status])
   @@index([createdAt])
+  @@index([companyId])
   @@map("email_logs")
 }
 
@@ -1230,8 +1485,9 @@ model PasswordResetToken {
 /// A working pattern: hours, grace period, half-day threshold and weekly offs.
 model Shift {
   id             String   @id @default(uuid()) @db.Uuid
-  name           String   @unique @db.VarChar(80)
-  code           String   @unique @db.VarChar(20)
+  companyId      String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  name           String   @db.VarChar(80)
+  code           String   @db.VarChar(20)
   /// Wall-clock times in the office time zone, "HH:MM". An end before the start means the shift ends the next day.
   startTime      String   @map("start_time") @db.VarChar(5)
   endTime        String   @map("end_time") @db.VarChar(5)
@@ -1250,12 +1506,18 @@ model Shift {
   assignments ShiftAssignment[]
   attendance  Attendance[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, name])
+  @@unique([companyId, code])
+  @@index([companyId])
   @@map("shifts")
 }
 
 /// Which shift an employee works from a date. Effective-dated so past days keep the shift they were worked under.
 model ShiftAssignment {
   id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId    String    @map("employee_id") @db.Uuid
   shiftId       String    @map("shift_id") @db.Uuid
   effectiveFrom DateTime  @map("effective_from") @db.Date
@@ -1266,8 +1528,11 @@ model ShiftAssignment {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   shift    Shift    @relation(fields: [shiftId], references: [id], onDelete: Restrict)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, effectiveFrom])
   @@index([shiftId])
+  @@index([companyId])
   @@map("shift_assignments")
 }
 
@@ -1279,6 +1544,7 @@ enum LeaveAccrual {
 /// One comp-off credit per attendance day worked on a holiday or weekly off. Kept in step with corrections.
 model CompOffCredit {
   id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId   String   @map("employee_id") @db.Uuid
   leaveTypeId  String   @map("leave_type_id") @db.Uuid
   attendanceId String   @unique @map("attendance_id") @db.Uuid
@@ -1291,13 +1557,17 @@ model CompOffCredit {
   leaveType  LeaveType  @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
   attendance Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, workDate])
+  @@index([companyId])
   @@map("comp_off_credits")
 }
 
 /// Leave paid out at year end. Settled by the next payroll run, which records the amount and payslip.
 model LeaveEncashment {
   id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId  String    @map("employee_id") @db.Uuid
   leaveTypeId String    @map("leave_type_id") @db.Uuid
   year        Int
@@ -1310,8 +1580,11 @@ model LeaveEncashment {
   employee  Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@unique([employeeId, leaveTypeId, year])
   @@index([payslipId])
+  @@index([companyId])
   @@map("leave_encashments")
 }
 
@@ -1321,6 +1594,7 @@ model LeaveEncashment {
  */
 model AttendanceRequest {
   id           String             @id @default(uuid()) @db.Uuid
+  companyId    String             @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId   String             @map("employee_id") @db.Uuid
   date         DateTime           @db.Date
   /// Requested wall-clock times "HH:MM"; null keeps what is already recorded.
@@ -1340,9 +1614,12 @@ model AttendanceRequest {
   approver   Employee?   @relation("AttendanceRequestApprover", fields: [approverId], references: [id], onDelete: SetNull)
   attendance Attendance? @relation(fields: [attendanceId], references: [id], onDelete: SetNull)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, date])
   @@index([approverId, status])
   @@index([status])
+  @@index([companyId])
   @@map("attendance_requests")
 }
 
@@ -1375,18 +1652,24 @@ enum ChecklistTaskStatus {
 /// The standard list of steps for onboarding or exit. One template per kind.
 model ChecklistTemplate {
   id        String        @id @default(uuid()) @db.Uuid
-  kind      ChecklistKind @unique
+  companyId String        @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  kind      ChecklistKind
   name      String        @db.VarChar(120)
   createdAt DateTime      @default(now()) @map("created_at")
   updatedAt DateTime      @updatedAt @map("updated_at")
 
   items ChecklistTemplateItem[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, kind])
+  @@index([companyId])
   @@map("checklist_templates")
 }
 
 model ChecklistTemplateItem {
   id            String         @id @default(uuid()) @db.Uuid
+  companyId     String         @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   templateId    String         @map("template_id") @db.Uuid
   title         String         @db.VarChar(160)
   description   String?        @db.VarChar(500)
@@ -1397,13 +1680,17 @@ model ChecklistTemplateItem {
 
   template ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([templateId, sortOrder])
+  @@index([companyId])
   @@map("checklist_template_items")
 }
 
 /// One employee's onboarding or exit, copied from the template when it starts.
 model EmployeeChecklist {
   id          String          @id @default(uuid()) @db.Uuid
+  companyId   String          @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   employeeId  String          @map("employee_id") @db.Uuid
   kind        ChecklistKind
   /// Joining day for onboarding, last working day for exit.
@@ -1418,13 +1705,17 @@ model EmployeeChecklist {
   employee Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   tasks    ChecklistTask[]
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([employeeId, kind])
   @@index([kind, status])
+  @@index([companyId])
   @@map("employee_checklists")
 }
 
 model ChecklistTask {
   id                String              @id @default(uuid()) @db.Uuid
+  companyId         String              @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
   checklistId       String              @map("checklist_id") @db.Uuid
   title             String              @db.VarChar(160)
   description       String?             @db.VarChar(500)
@@ -1442,7 +1733,10 @@ model ChecklistTask {
 
   checklist EmployeeChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
 
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
   @@index([checklistId, sortOrder])
   @@index([owner, status])
+  @@index([companyId])
   @@map("checklist_tasks")
 }

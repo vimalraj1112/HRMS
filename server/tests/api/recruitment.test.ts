@@ -3,7 +3,7 @@ import { AuditAction } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { errorHandler, notFoundHandler } from '../../src/middleware/error.middleware';
 import { recruitmentRouter } from '../../src/modules/recruitment/recruitment.routes';
 import { storage } from '../../src/services/storage.service';

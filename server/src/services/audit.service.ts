@@ -2,6 +2,7 @@ import type { AuditAction, Prisma } from '@prisma/client';
 import type { Request } from 'express';
 import { prisma } from '../config/prisma';
 import { logger } from '../config/logger';
+import { currentCompanyIdOrNull } from '../config/tenancy';
 
 export interface RequestMeta {
   ip: string;
@@ -26,6 +27,8 @@ export function getRequestMeta(req: Request): RequestMeta {
 }
 
 export interface AuditInput {
+  /** Defaults to the current company. Set it for sign-in events, which run before a company is known. */
+  companyId?: string | null;
   userId?: string | null;
   userEmail?: string | null;
   action: AuditAction;
@@ -71,6 +74,7 @@ export async function recordAudit(input: AuditInput): Promise<void> {
   try {
     await prisma.auditLog.create({
       data: {
+        companyId: input.companyId !== undefined ? input.companyId : currentCompanyIdOrNull(),
         userId: input.userId ?? null,
         userEmail: input.userEmail ?? null,
         action: input.action,

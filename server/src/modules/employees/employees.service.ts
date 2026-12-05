@@ -1,5 +1,6 @@
 import { AuditAction, type EmployeeStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { currentCompanyId } from '../../config/tenancy';
 import { hasPermission, PERMISSIONS } from '../../config/rbac';
 import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
@@ -109,23 +110,27 @@ function toDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }
 
-async function nextEmployeeCode(): Promise<string> {
+/** Each company numbers its own employees with its own prefix (e.g. SL0001). */
+export async function nextEmployeeCode(): Promise<string> {
+  const company = await prisma.company.findUnique({ where: { id: currentCompanyId() }, select: { employeeCodePrefix: true } });
+  const prefix = company?.employeeCodePrefix || 'EMP';
+
   const existing = await prisma.employee.findMany({
-    where: { employeeCode: { startsWith: 'SL' } },
+    where: { employeeCode: { startsWith: prefix } },
     select: { employeeCode: true },
     orderBy: { employeeCode: 'desc' },
     take: 1,
   });
 
   const highest = existing
-    .map((entry) => Number.parseInt(entry.employeeCode.replace(/^SL/, ''), 10))
+    .map((entry) => Number.parseInt(entry.employeeCode.slice(prefix.length), 10))
     .filter((value) => Number.isFinite(value))
     .reduce((max, value) => Math.max(max, value), 0);
 
   let candidate = highest + 1;
   for (let attempt = 0; attempt < 50; attempt += 1) {
-    const code = `SL${String(candidate).padStart(4, '0')}`;
-    const clash = await prisma.employee.findUnique({ where: { employeeCode: code }, select: { id: true } });
+    const code = `${prefix}${String(candidate).padStart(4, '0')}`;
+    const clash = await prisma.employee.findFirst({ where: { employeeCode: code }, select: { id: true } });
     if (!clash) return code;
     candidate += 1;
   }

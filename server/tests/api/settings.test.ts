@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma, demoCompanyId } from '../helpers/db';
 import { settingsRouter } from '../../src/modules/settings/settings.routes';
 import { v1Router } from '../../src/routes';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
@@ -52,13 +52,13 @@ describe('/api/v1/settings', () => {
       await prisma.systemSetting.createMany({ data: missing, skipDuplicates: true });
     }
 
-    const company = await prisma.systemSetting.findUnique({ where: { key: 'companyName' } });
+    const company = await prisma.systemSetting.findFirst({ where: { key: 'companyName' } });
     originalValue = company?.value ?? 'Superlink';
     originalDescription = company?.description ?? null;
 
     // A non core key proves the manager-only half of the visibility rules.
     await prisma.systemSetting.upsert({
-      where: { key: CUSTOM_KEY },
+      where: { companyId_key: { companyId: await demoCompanyId(), key: CUSTOM_KEY } },
       update: { value: { enabled: true }, description: 'Temporary e2e flag' },
       create: { key: CUSTOM_KEY, value: { enabled: true }, description: 'Temporary e2e flag' },
     });

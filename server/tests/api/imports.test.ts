@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '../../src/config/env';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { addUtcDays, startOfUtcDay, toDateInputValue } from '../../src/utils/workdays';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
 
@@ -109,11 +109,11 @@ describe('/api/v1/imports', () => {
       .expect(200);
     expect(committed.body.data).toMatchObject({ created: 2, failed: 0, skipped: 2 });
 
-    const asha = await prisma.employee.findUniqueOrThrow({
+    const asha = await prisma.employee.findFirstOrThrow({
       where: { email: 'asha.menon@import.test' },
       select: { gender: true, managerId: true, user: { select: { role: true, mustChangePassword: true } } },
     });
-    const kiran = await prisma.employee.findUniqueOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { id: true, pfEnabled: true, employmentType: true } });
+    const kiran = await prisma.employee.findFirstOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { id: true, pfEnabled: true, employmentType: true } });
     expect(asha.gender).toBe('FEMALE');
     expect(asha.managerId).toBe(kiran.id); // manager listed later in the same file
     expect(asha.user).toEqual({ role: 'EMPLOYEE', mustChangePassword: true });
@@ -127,7 +127,7 @@ describe('/api/v1/imports', () => {
   });
 
   it('creates and updates leave balances', async () => {
-    const code = (await prisma.employee.findUniqueOrThrow({ where: { email: 'asha.menon@import.test' }, select: { employeeCode: true } })).employeeCode;
+    const code = (await prisma.employee.findFirstOrThrow({ where: { email: 'asha.menon@import.test' }, select: { employeeCode: true } })).employeeCode;
     const year = new Date().getUTCFullYear() + 3;
     const file = (allocated: number) => csv(['Employee code,Leave type,Year,Allocated,Carried forward,Used', `${code},CL,${year},${allocated},2,1`, 'NOPE,CL,,5,,']);
 
@@ -145,7 +145,7 @@ describe('/api/v1/imports', () => {
   });
 
   it('imports attendance, working out status from the shift', async () => {
-    const code = (await prisma.employee.findUniqueOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { employeeCode: true } })).employeeCode;
+    const code = (await prisma.employee.findFirstOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { employeeCode: true } })).employeeCode;
     // A Wednesday about three months back, clear of the seeded month and the test payroll period.
     let day = addUtcDays(startOfUtcDay(new Date()), -95);
     while (day.getUTCDay() !== 3) day = addUtcDays(day, -1);
@@ -191,7 +191,7 @@ describe('/api/v1/imports', () => {
   });
 
   it('imports salary structures with statutory deductions for finance', async () => {
-    const code = (await prisma.employee.findUniqueOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { employeeCode: true } })).employeeCode;
+    const code = (await prisma.employee.findFirstOrThrow({ where: { email: 'kiran.rao@import.test' }, select: { employeeCode: true } })).employeeCode;
     const start = `01-01-${new Date().getUTCFullYear() + 5}`;
     const file = csv(['Employee code,Effective from,Basic,HRA,Special allowance', `${code},${start},"30,000",12000,8000`, `${code},${start},1000,,`]);
 
@@ -216,7 +216,7 @@ describe('/api/v1/imports', () => {
     while (friday.getUTCDay() !== 5 || holidays.has(toDateInputValue(friday)) || holidays.has(toDateInputValue(addUtcDays(friday, 1)))) {
       friday = addUtcDays(friday, 1);
     }
-    const sickLeave = await prisma.leaveType.findUniqueOrThrow({ where: { code: 'SL' } });
+    const sickLeave = await prisma.leaveType.findFirstOrThrow({ where: { code: 'SL' } });
 
     const applied = await request(app)
       .post('/api/v1/leaves')

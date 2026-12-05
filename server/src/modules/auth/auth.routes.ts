@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/auth.middleware';
+import { authenticateAccount, systemContext } from '../../middleware/auth.middleware';
 import { authRateLimiter } from '../../middleware/rateLimit.middleware';
 import { validate } from '../../middleware/validate.middleware';
 import {
@@ -17,12 +17,16 @@ import { changePasswordSchema, forgotPasswordSchema, loginSchema, resetPasswordS
 
 export const authRouter = Router();
 
+// Signing in happens before anyone's company is known; the service finds the
+// company from the account itself. Signed-in routes switch to that company.
+authRouter.use(systemContext);
+
 authRouter.post('/login', authRateLimiter, validate({ body: loginSchema }), loginController);
 authRouter.post('/refresh', authRateLimiter, refreshController);
-authRouter.post('/logout', authenticate, logoutController);
-authRouter.post('/logout-all', authenticate, logoutAllController);
-authRouter.get('/me', authenticate, meController);
+authRouter.post('/logout', authenticateAccount, logoutController);
+authRouter.post('/logout-all', authenticateAccount, logoutAllController);
+authRouter.get('/me', authenticateAccount, meController);
 authRouter.get('/password-reset/available', passwordResetAvailableController);
 authRouter.post('/forgot-password', authRateLimiter, validate({ body: forgotPasswordSchema }), forgotPasswordController);
 authRouter.post('/reset-password', authRateLimiter, validate({ body: resetPasswordSchema }), resetPasswordController);
-authRouter.post('/change-password', authenticate, validate({ body: changePasswordSchema }), changePasswordController);
+authRouter.post('/change-password', authenticateAccount, validate({ body: changePasswordSchema }), changePasswordController);

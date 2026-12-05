@@ -165,7 +165,7 @@ export async function getCandidate(id: string) {
 export async function createCandidate(body: CreateCandidateBody, actor: Actor, meta: RequestMeta) {
   const email = body.email.toLowerCase();
 
-  const duplicate = await prisma.candidate.findUnique({ where: { email }, select: { id: true } });
+  const duplicate = await prisma.candidate.findFirst({ where: { email }, select: { id: true } });
   if (duplicate) throw ApiError.conflict('A candidate with this email address already exists');
 
   await assertJobOpening(body.jobOpeningId);

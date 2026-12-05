@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditAction } from '@prisma/client';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { announcementsRouter } from '../../src/modules/announcements/announcements.routes';
 import { v1Router } from '../../src/routes';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';

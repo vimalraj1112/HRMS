@@ -6,10 +6,11 @@ import { recordAudit, type RequestMeta } from '../../services/audit.service';
 import { ApiError } from '../../utils/ApiError';
 import { hashToken, issueTokens, verifyRefreshToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
-import type { AuthSession, AuthUserPayload } from './auth.types';
+import type { AuthCompanySummary, AuthSession, AuthUserPayload } from './auth.types';
 import { randomBytes } from 'node:crypto';
 import { sha256 } from '../../utils/secrets';
-import { isEmailEnabled, queueEmailToUser } from '../email/email.service';
+import { companyBlockedMessage } from '../../middleware/auth.middleware';
+import { anySenderConfigured, isEmailEnabled, queueEmailToUser } from '../email/email.service';
 import { accountInviteEmail, appUrl, passwordChangedEmail, passwordResetEmail } from '../email/email.templates';
 import type { ChangePasswordBody, ForgotPasswordBody, LoginBody, ResetPasswordBody } from './auth.validator';
 
@@ -19,9 +20,12 @@ const USER_SELECT = {
   role: true,
   status: true,
   employeeId: true,
+  companyId: true,
+  isPlatformAdmin: true,
   mustChangePassword: true,
   passwordChangedAt: true,
   tokenVersion: true,
+  company: { select: { id: true, name: true, slug: true, logoKey: true, status: true, updatedAt: true } },
   employee: {
     select: {
       id: true,
@@ -35,10 +39,38 @@ const USER_SELECT = {
   },
 } as const;
 
+interface CompanyRow {
+  id: string;
+  name: string;
+  slug: string;
+  logoKey: string | null;
+  status: string;
+  updatedAt: Date;
+}
+
 type UserWithEmployee = Pick<
   User,
-  'id' | 'email' | 'role' | 'status' | 'employeeId' | 'mustChangePassword' | 'passwordChangedAt' | 'tokenVersion'
-> & { employee: AuthUserPayload['employee'] };
+  | 'id'
+  | 'email'
+  | 'role'
+  | 'status'
+  | 'employeeId'
+  | 'companyId'
+  | 'isPlatformAdmin'
+  | 'mustChangePassword'
+  | 'passwordChangedAt'
+  | 'tokenVersion'
+> & { employee: AuthUserPayload['employee']; company: CompanyRow | null };
+
+/** Path (under the API prefix) of a company's public logo, versioned so a new upload shows at once. */
+export function companyLogoPath(company: { id: string; logoKey: string | null; updatedAt: Date }): string | null {
+  return company.logoKey ? `/branding/companies/${company.id}/logo?v=${company.updatedAt.getTime()}` : null;
+}
+
+export function companySummary(company: CompanyRow | null): AuthCompanySummary | null {
+  if (!company) return null;
+  return { id: company.id, name: company.name, slug: company.slug, logoUrl: companyLogoPath(company) };
+}
 
 function sanitizeUser(user: UserWithEmployee): AuthUserPayload {
   return {
@@ -46,8 +78,18 @@ function sanitizeUser(user: UserWithEmployee): AuthUserPayload {
     email: user.email,
     role: user.role,
     mustChangePassword: user.mustChangePassword,
+    isPlatformAdmin: user.isPlatformAdmin,
+    company: user.isPlatformAdmin ? null : companySummary(user.company),
     employee: user.employee,
   };
+}
+
+/** Company accounts can only sign in while their company is active. */
+function assertCompanyCanSignIn(user: UserWithEmployee): void {
+  if (user.isPlatformAdmin) return;
+  if (!user.company) throw ApiError.forbidden('Your account is not linked to a company.');
+  const blocked = companyBlockedMessage(user.company.status);
+  if (blocked) throw ApiError.forbidden(blocked);
 }
 
 async function purgeExpiredSessions(): Promise<void> {
@@ -94,6 +136,7 @@ export async function login(credentials: LoginBody, meta: RequestMeta): Promise<
     });
 
     await recordAudit({
+      companyId: user.companyId,
       userId: user.id,
       userEmail: user.email,
       action: AuditAction.LOGIN_FAILED,
@@ -115,6 +158,7 @@ export async function login(credentials: LoginBody, meta: RequestMeta): Promise<
   if (user.status !== 'ACTIVE') {
     throw ApiError.forbidden('Your account is not active. Contact your administrator.');
   }
+  assertCompanyCanSignIn(user);
 
   const tokens = issueTokens(user);
 
@@ -135,6 +179,7 @@ export async function login(credentials: LoginBody, meta: RequestMeta): Promise<
   ]);
 
   await recordAudit({
+    companyId: user.companyId,
     userId: user.id,
     userEmail: user.email,
     action: AuditAction.LOGIN,
@@ -193,6 +238,8 @@ export async function rotateRefreshToken(
 
   if (!user) throw ApiError.unauthorized('Account no longer exists');
   if (user.status !== 'ACTIVE') throw ApiError.forbidden('Your account is not active.');
+  // A company suspended after sign-in loses access at the next refresh, not in 7 days.
+  assertCompanyCanSignIn(user);
 
   const tokens = issueTokens(user);
 
@@ -210,6 +257,7 @@ export async function rotateRefreshToken(
   ]);
 
   await recordAudit({
+    companyId: user.companyId,
     userId: user.id,
     userEmail: user.email,
     action: AuditAction.TOKEN_REFRESH,
@@ -311,7 +359,8 @@ export async function changePassword(
 
 /** Whether the login page should offer "Forgot password?" (it needs working email). */
 export async function passwordResetAvailable(): Promise<{ enabled: boolean }> {
-  return { enabled: await isEmailEnabled() };
+  // The login page is shared by every company, so this only says whether any sender exists.
+  return { enabled: await anySenderConfigured() };
 }
 
 /**
@@ -319,15 +368,17 @@ export async function passwordResetAvailable(): Promise<{ enabled: boolean }> {
  * the endpoint cannot be used to discover who works here.
  */
 export async function requestPasswordReset(payload: ForgotPasswordBody, meta: RequestMeta): Promise<void> {
-  if (!(await isEmailEnabled())) {
+  if (!(await anySenderConfigured())) {
     throw ApiError.unprocessable('Password reset by email is not available. Ask your HR administrator to reset your password.');
   }
 
   const user = await prisma.user.findUnique({
     where: { email: payload.email },
-    select: { id: true, email: true, status: true },
+    select: { id: true, email: true, status: true, companyId: true },
   });
   if (!user || user.status !== 'ACTIVE') return;
+  // Same answer as for an unknown address when this account's company cannot send email.
+  if (!(await isEmailEnabled(user.companyId))) return;
 
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + env.PASSWORD_RESET_TTL_MINUTES * 60_000);
@@ -350,6 +401,7 @@ export async function requestPasswordReset(payload: ForgotPasswordBody, meta: Re
   );
 
   await recordAudit({
+    companyId: user.companyId,
     userId: user.id,
     userEmail: user.email,
     action: AuditAction.PASSWORD_RESET,
@@ -363,7 +415,13 @@ export async function requestPasswordReset(payload: ForgotPasswordBody, meta: Re
 export async function resetPassword(payload: ResetPasswordBody, meta: RequestMeta): Promise<void> {
   const record = await prisma.passwordResetToken.findUnique({
     where: { tokenHash: sha256(payload.token) },
-    select: { id: true, userId: true, expiresAt: true, usedAt: true, user: { select: { email: true, status: true } } },
+    select: {
+      id: true,
+      userId: true,
+      expiresAt: true,
+      usedAt: true,
+      user: { select: { email: true, status: true, companyId: true } },
+    },
   });
 
   if (!record || record.usedAt || record.expiresAt.getTime() < Date.now() || record.user.status !== 'ACTIVE') {
@@ -390,6 +448,7 @@ export async function resetPassword(payload: ResetPasswordBody, meta: RequestMet
   ]);
 
   await recordAudit({
+    companyId: record.user.companyId,
     userId: record.userId,
     userEmail: record.user.email,
     action: AuditAction.PASSWORD_RESET,

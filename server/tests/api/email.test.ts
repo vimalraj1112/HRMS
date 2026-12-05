@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { env } from '../../src/config/env';
-import { prisma } from '../../src/config/prisma';
+import { asCompany, db as prisma, demoCompanyId } from '../helpers/db';
 import { testOutbox } from '../../src/modules/email/email.transport';
 import { notifyUser } from '../../src/modules/notifications/notifications.service';
 import { decryptSecret } from '../../src/utils/secrets';
@@ -72,14 +72,14 @@ describe('/api/v1/email and password reset', () => {
     expect(saved.body.data).toMatchObject({ provider: 'SMTP', hasSmtpPassword: true, isReady: true, smtpUser: 'mailer' });
     expect(JSON.stringify(saved.body.data)).not.toContain('smtp-secret-123');
 
-    const stored = await prisma.emailConfig.findUniqueOrThrow({ where: { id: 'default' } });
+    const stored = await prisma.emailConfig.findFirstOrThrow();
     expect(stored.smtpPasswordEnc).not.toContain('smtp-secret-123');
     expect(decryptSecret(stored.smtpPasswordEnc)).toBe('smtp-secret-123');
 
     // Saving again without a password keeps the stored one.
     const { smtpPassword: _omit, ...withoutPassword } = smtpConfig;
     await request(app).put('/api/v1/email/config').set(bearer(hrAdmin)).send(withoutPassword).expect(200);
-    const kept = await prisma.emailConfig.findUniqueOrThrow({ where: { id: 'default' } });
+    const kept = await prisma.emailConfig.findFirstOrThrow();
     expect(decryptSecret(kept.smtpPasswordEnc)).toBe('smtp-secret-123');
   });
 
@@ -109,12 +109,15 @@ describe('/api/v1/email and password reset', () => {
 
   it('emails in-app notifications when alerts are on', async () => {
     const before = testOutbox.length;
-    await notifyUser({
-      userId: employee.userId,
-      title: 'Your leave was approved',
-      message: 'Casual leave on 4 Dec has been approved.',
-      link: '/leaves/my',
-    });
+    // Services always run inside a signed-in request's company; do the same here.
+    await asCompany(await demoCompanyId(), () =>
+      notifyUser({
+        userId: employee.userId,
+        title: 'Your leave was approved',
+        message: 'Casual leave on 4 Dec has been approved.',
+        link: '/leaves/my',
+      }),
+    );
 
     expect(testOutbox.length).toBe(before + 1);
     const message = testOutbox[testOutbox.length - 1];

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { reportsRouter } from '../../src/modules/reports/reports.routes';
 import { v1Router } from '../../src/routes';
 import { addUtcDays, toDateInputValue, toUtcDate, todayUtc } from '../../src/utils/workdays';

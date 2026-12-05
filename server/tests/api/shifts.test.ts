@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '../../src/config/env';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { addUtcDays, toDateInputValue, toUtcDate } from '../../src/utils/workdays';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
 
@@ -97,7 +97,7 @@ describe('/api/v1/shifts', () => {
     expect(mine.body.data.code).toBe('EARLY');
 
     // A change scheduled for next week shows as upcoming without replacing today's shift.
-    const general = (await prisma.shift.findUniqueOrThrow({ where: { code: 'GEN' } })).id;
+    const general = (await prisma.shift.findFirstOrThrow({ where: { code: 'GEN' } })).id;
     const nextWeek = toDateInputValue(addUtcDays(toUtcDate(officeToday), 7));
     await request(app)
       .post('/api/v1/shifts/assign')
@@ -137,7 +137,7 @@ describe('/api/v1/shifts', () => {
 
   it('clocks out an overnight shift on the following day', async () => {
     const nightWorker = await login(NIGHT_WORKER);
-    const nightShift = await prisma.shift.findUniqueOrThrow({ where: { code: 'NGT' } });
+    const nightShift = await prisma.shift.findFirstOrThrow({ where: { code: 'NGT' } });
     const lastWeek = toDateInputValue(addUtcDays(toUtcDate(officeToday), -7));
     await request(app)
       .post('/api/v1/shifts/assign')
@@ -168,7 +168,7 @@ describe('/api/v1/shifts', () => {
   });
 
   it('keeps used shifts for history and protects the default', async () => {
-    const general = await prisma.shift.findUniqueOrThrow({ where: { code: 'GEN' } });
+    const general = await prisma.shift.findFirstOrThrow({ where: { code: 'GEN' } });
     await request(app).delete(`/api/v1/shifts/${general.id}`).set(bearer(hrAdmin)).expect(422);
     await request(app).delete(`/api/v1/shifts/${earlyShiftId}`).set(bearer(hrAdmin)).expect(409);
     await request(app).patch(`/api/v1/shifts/${general.id}`).set(bearer(hrAdmin)).send({ isActive: false }).expect(422);

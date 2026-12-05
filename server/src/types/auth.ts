@@ -3,6 +3,9 @@ export interface AuthUser {
   email: string;
   role: string;
   employeeId: string | null;
+  /** Always set for company accounts; null only for platform operators. */
+  companyId: string | null;
+  isPlatformAdmin: boolean;
 }
 
 export interface JwtAccessPayload {

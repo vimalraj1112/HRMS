@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '../../src/config/env';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { addUtcDays, startOfUtcDay, toDateInputValue } from '../../src/utils/workdays';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
 

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { prisma } from '../../src/config/prisma';
+import { db as prisma } from '../helpers/db';
 import { proratedQuota } from '../../src/modules/leave/leave.policy';
 import { hashPassword } from '../../src/utils/password';
 import { addUtcDays, startOfUtcDay, toDateInputValue } from '../../src/utils/workdays';
@@ -165,7 +165,7 @@ describe('leave policies', () => {
 
     // Pay an older, already-recorded encashment in a past month's payroll.
     const employee = await prisma.employee.findFirstOrThrow({ where: { email: ACCOUNTS.employee.email }, select: { id: true } });
-    const leaveType = await prisma.leaveType.findUniqueOrThrow({ where: { code: 'EL' } });
+    const leaveType = await prisma.leaveType.findFirstOrThrow({ where: { code: 'EL' } });
     const payMonth = new Date(Date.UTC(year, today.getUTCMonth() - 3, 1));
     await prisma.leaveEncashment.create({
       data: { employeeId: employee.id, leaveTypeId: leaveType.id, year: payMonth.getUTCFullYear() - 1, days: 6, createdAt: addUtcDays(payMonth, -1) },

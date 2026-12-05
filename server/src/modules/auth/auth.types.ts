@@ -10,11 +10,23 @@ export interface AuthEmployeeSummary {
   designation: { id: string; name: string } | null;
 }
 
+/** The company workspace the account belongs to (shown in the header after sign-in). */
+export interface AuthCompanySummary {
+  id: string;
+  name: string;
+  slug: string;
+  /** Public URL of the company logo, or null when none is uploaded. */
+  logoUrl: string | null;
+}
+
 export interface AuthUserPayload {
   id: string;
   email: string;
   role: Role;
   mustChangePassword: boolean;
+  /** Platform operators manage companies and have no company or employee record. */
+  isPlatformAdmin: boolean;
+  company: AuthCompanySummary | null;
   employee: AuthEmployeeSummary | null;
 }
 
