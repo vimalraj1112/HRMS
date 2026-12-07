@@ -7,6 +7,8 @@ import { auditRouter } from '../modules/audit/audit.routes';
 import { authRouter } from '../modules/auth/auth.routes';
 import { brandingRouter } from '../modules/branding/branding.routes';
 import { checklistsRouter } from '../modules/checklists/checklists.routes';
+import { companyRegistrationRouter, myCompanyRouter, platformRouter } from '../modules/companies/companies.routes';
+import { invitationsRouter, publicInvitationsRouter } from '../modules/invitations/invitations.routes';
 import { dashboardRouter } from '../modules/dashboard/dashboard.routes';
 import { departmentsRouter } from '../modules/departments/departments.routes';
 import { designationsRouter } from '../modules/designations/designations.routes';
@@ -32,6 +34,12 @@ export const v1Router = Router();
 v1Router.use('/health', healthRouter);
 v1Router.use('/auth', authRouter);
 v1Router.use('/branding', brandingRouter);
+// Multi-company: public sign-up and invitation acceptance, each company's own
+// profile, and the platform console.
+v1Router.use('/companies', companyRegistrationRouter);
+v1Router.use('/company', myCompanyRouter);
+v1Router.use('/platform', platformRouter);
+v1Router.use('/invitations', publicInvitationsRouter, invitationsRouter);
 v1Router.use('/users', usersRouter);
 v1Router.use('/employees', employeesRouter);
 v1Router.use('/departments', departmentsRouter);

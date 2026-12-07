@@ -147,3 +147,85 @@ export function accountInviteEmail(input: { companyName: string; name?: string |
     footnote: 'You can view your payslips, apply for leave, clock in and update your profile once you are signed in.',
   });
 }
+
+/* ───────────────────────────── Companies & invitations ───────────────────────────── */
+
+/** Sent to the person who registered a company, to confirm the company email address. */
+export function companyVerificationEmail(input: { platformName: string; companyName: string; name: string; url: string; hours: number }): RenderedEmail {
+  return renderLayout({
+    companyName: input.platformName,
+    subject: `Confirm ${input.companyName}'s registration`,
+    heading: 'Confirm your company email',
+    greeting: `Hi ${input.name},`,
+    paragraphs: [
+      `Thanks for registering ${input.companyName}. Confirm this email address to continue.`,
+      `After you confirm, a platform administrator reviews the registration. You will get another email when your workspace is ready. The link expires in ${input.hours} hours.`,
+    ],
+    action: { label: 'Confirm email address', url: input.url },
+    footnote: 'If you did not register a company, you can ignore this email.',
+  });
+}
+
+/** Sent to platform administrators when a company is waiting for approval. */
+export function companyAwaitingApprovalEmail(input: { platformName: string; companyName: string; companyEmail: string; url: string }): RenderedEmail {
+  return renderLayout({
+    companyName: input.platformName,
+    subject: `New company waiting for approval: ${input.companyName}`,
+    heading: 'A company is waiting for approval',
+    paragraphs: [`${input.companyName} (${input.companyEmail}) has registered and confirmed its email address.`],
+    action: { label: 'Review companies', url: input.url },
+    footnote: `You received this because you are a ${input.platformName} platform administrator.`,
+  });
+}
+
+/** Sent to a company's administrator when the platform approves, rejects or suspends the company. */
+export function companyStatusEmail(input: {
+  platformName: string;
+  companyName: string;
+  name: string | null;
+  status: 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+  reason?: string | null;
+  url: string;
+}): RenderedEmail {
+  const reason = input.reason ? [`Reason given: ${input.reason}`] : [];
+  const content =
+    input.status === 'ACTIVE'
+      ? {
+          subject: `${input.companyName} is ready to use`,
+          heading: 'Your HRMS workspace is ready',
+          paragraphs: [`${input.companyName} has been approved. Sign in to set up your company and invite your team.`],
+          action: { label: 'Sign in', url: input.url },
+        }
+      : input.status === 'REJECTED'
+        ? {
+            subject: `${input.companyName} registration was not approved`,
+            heading: 'Registration not approved',
+            paragraphs: [`The registration for ${input.companyName} was not approved.`, ...reason],
+          }
+        : {
+            subject: `${input.companyName} has been suspended`,
+            heading: 'Company account suspended',
+            paragraphs: [`Access to ${input.companyName}'s HRMS workspace has been suspended.`, ...reason],
+          };
+  return renderLayout({
+    companyName: input.platformName,
+    greeting: input.name ? `Hi ${input.name},` : undefined,
+    ...content,
+  });
+}
+
+/** Invitation to join one company's workspace. */
+export function invitationEmail(input: { companyName: string; name: string; invitedBy: string | null; url: string; days: number }): RenderedEmail {
+  return renderLayout({
+    companyName: input.companyName,
+    subject: `You're invited to ${input.companyName} HRMS`,
+    heading: `Join ${input.companyName}`,
+    greeting: `Hi ${input.name},`,
+    paragraphs: [
+      `${input.invitedBy ?? 'Your HR team'} has invited you to ${input.companyName}'s HRMS, where you can view payslips, apply for leave, clock in and keep your profile up to date.`,
+      `Choose a password to activate your account. The invitation expires in ${input.days} days.`,
+    ],
+    action: { label: 'Accept invitation', url: input.url },
+    footnote: 'If you were not expecting this invitation, you can ignore this email.',
+  });
+}

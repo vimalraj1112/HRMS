@@ -244,7 +244,7 @@ export const tenantExtension = Prisma.defineExtension({
         }
         if (context.kind === 'system') return query(args);
 
-        return query(scopeArgs(model, operation, args, context.companyId) as typeof args);
+        return query(scopeArgs(model, operation, args, context.companyId));
       },
     },
   },

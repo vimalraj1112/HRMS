@@ -45,10 +45,13 @@ const TEMPLATES: { kind: ChecklistKind; name: string; items: TemplateItem[] }[] 
   },
 ];
 
-export async function provisionCompanyDefaults(): Promise<void> {
-  if (!(await prisma.shift.findFirst({ where: { code: 'GEN' }, select: { id: true } }))) {
-    const hasDefault = await prisma.shift.findFirst({ where: { isDefault: true }, select: { id: true } });
-    await prisma.shift.create({
+/** The parts of the client it needs, so it can run inside a transaction. */
+export type DefaultsClient = Pick<typeof prisma, 'shift' | 'leaveType' | 'checklistTemplate'>;
+
+export async function provisionCompanyDefaults(db: DefaultsClient = prisma): Promise<void> {
+  if (!(await db.shift.findFirst({ where: { code: 'GEN' }, select: { id: true } }))) {
+    const hasDefault = await db.shift.findFirst({ where: { isDefault: true }, select: { id: true } });
+    await db.shift.create({
       data: {
         name: 'General shift',
         code: 'GEN',
@@ -64,10 +67,10 @@ export async function provisionCompanyDefaults(): Promise<void> {
     });
   }
 
-  if (!(await prisma.leaveType.findFirst({ where: { isCompOff: true }, select: { id: true } }))) {
-    const codeTaken = await prisma.leaveType.findFirst({ where: { OR: [{ code: 'COMP' }, { name: 'Compensatory off' }] }, select: { id: true } });
+  if (!(await db.leaveType.findFirst({ where: { isCompOff: true }, select: { id: true } }))) {
+    const codeTaken = await db.leaveType.findFirst({ where: { OR: [{ code: 'COMP' }, { name: 'Compensatory off' }] }, select: { id: true } });
     if (!codeTaken) {
-      await prisma.leaveType.create({
+      await db.leaveType.create({
         data: {
           name: 'Compensatory off',
           code: 'COMP',
@@ -82,8 +85,8 @@ export async function provisionCompanyDefaults(): Promise<void> {
   }
 
   for (const template of TEMPLATES) {
-    if (await prisma.checklistTemplate.findFirst({ where: { kind: template.kind }, select: { id: true } })) continue;
-    await prisma.checklistTemplate.create({
+    if (await db.checklistTemplate.findFirst({ where: { kind: template.kind }, select: { id: true } })) continue;
+    await db.checklistTemplate.create({
       data: {
         kind: template.kind,
         name: template.name,

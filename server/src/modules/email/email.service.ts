@@ -22,9 +22,16 @@ const RETRY_DELAYS_MS = [30_000, 120_000];
 /** Queued emails older than this are not sent after a restart. */
 const RESUME_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** Categories whose bodies contain one-time secrets and must not be kept after the last attempt. */
-const SENSITIVE_CATEGORIES = new Set(['PASSWORD_RESET']);
+const SENSITIVE_CATEGORIES = new Set(['PASSWORD_RESET', 'COMPANY_VERIFICATION', 'INVITATION']);
 
-export type EmailCategory = 'NOTIFICATION' | 'PASSWORD_RESET' | 'PASSWORD_CHANGED' | 'TEST';
+export type EmailCategory =
+  | 'NOTIFICATION'
+  | 'PASSWORD_RESET'
+  | 'PASSWORD_CHANGED'
+  | 'TEST'
+  | 'COMPANY_VERIFICATION'
+  | 'COMPANY_STATUS'
+  | 'INVITATION';
 
 /* ───────────────────────────── Configuration ───────────────────────────── */
 
