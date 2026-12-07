@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { Input } from '@/components/ui/Input';
 import { toMessage } from '@/lib/api';
+import { homePathFor } from '@/lib/auth-helpers';
 import { queryClient } from '@/lib/query-client';
 import { loginRequest, passwordResetAvailableRequest } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -26,6 +27,7 @@ export function LoginPage() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const mustChangePassword = useAuthStore((state) => state.user?.mustChangePassword ?? false);
+  const isPlatformAdmin = useAuthStore((state) => state.user?.isPlatformAdmin ?? false);
   const setSession = useAuthStore((state) => state.setSession);
   const [showPassword, setShowPassword] = useState(false);
   // Self-service reset is offered only when an admin has set up email delivery.
@@ -38,8 +40,8 @@ export function LoginPage() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    void navigate(mustChangePassword ? '/change-password' : '/dashboard', { replace: true });
-  }, [isAuthenticated, mustChangePassword, navigate]);
+    void navigate(mustChangePassword ? '/change-password' : homePathFor({ isPlatformAdmin }), { replace: true });
+  }, [isAuthenticated, mustChangePassword, isPlatformAdmin, navigate]);
 
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -59,8 +61,9 @@ export function LoginPage() {
       }
 
       toast.success(`Welcome back, ${data.user.employee?.firstName ?? data.user.email}`);
-      const from = (location.state as { from?: string } | null)?.from;
-      void navigate(from ?? '/dashboard', { replace: true });
+      // A remembered page is only reused by the same kind of account.
+      const from = data.user.isPlatformAdmin ? undefined : (location.state as { from?: string } | null)?.from;
+      void navigate(from ?? homePathFor(data.user), { replace: true });
     },
     onError: (error) => {
       toast.error(toMessage(error));
@@ -150,7 +153,7 @@ export function LoginPage() {
               type="email"
               autoComplete="email"
               autoFocus
-              placeholder="you@superlinkitservices.com"
+              placeholder="you@company.com"
               leftSlot={<Mail className="h-4 w-4" />}
               error={form.formState.errors.email?.message}
               className="h-10"
@@ -200,7 +203,14 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-10 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+          <p className="mt-6 text-center text-sm text-slate-500">
+            New to SuperLink HRMS?{' '}
+            <Link to="/register" className="font-medium text-brand-700 hover:text-brand-800">
+              Register your company
+            </Link>
+          </p>
+
+          <p className="mt-8 flex items-center justify-center gap-1.5 text-xs text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
             Protected sign-in &middot; repeated failed attempts lock the account
           </p>

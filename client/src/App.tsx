@@ -1,11 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { PlatformShell } from '@/components/layout/PlatformShell';
 import { ProtectedRoute } from '@/components/routing/ProtectedRoute';
 import { useAuthStore } from '@/stores/auth.store';
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/auth/PasswordResetPages';
+import { AcceptInvitePage, RegisterCompanyPage, VerifyCompanyEmailPage } from '@/pages/auth/CompanyOnboardingPages';
+import { CompanyProfilePage } from '@/pages/company/CompanyProfilePage';
+import { InvitationsPage } from '@/pages/company/InvitationsPage';
+import { PlatformCompaniesPage, PlatformEmailPage, PlatformOverviewPage } from '@/pages/platform/PlatformPages';
+import { COMPANY_ADMINS, INVITERS } from '@/config/navigation';
 import { AuditLogsPage } from '@/pages/audit/AuditLogsPage';
 import { PayrollRunsPage } from '@/pages/payroll/PayrollRunsPage';
 import { PayslipPrintPage } from '@/pages/payroll/PayslipPrintPage';
@@ -70,6 +76,41 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/register" element={<RegisterCompanyPage />} />
+      <Route path="/register/verify" element={<VerifyCompanyEmailPage />} />
+      <Route path="/accept-invite" element={<AcceptInvitePage />} />
+
+      {/* Platform console: platform administrators only. */}
+      <Route
+        path="/platform"
+        element={
+          <ProtectedRoute platform>
+            <PlatformShell>
+              <PlatformOverviewPage />
+            </PlatformShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/companies"
+        element={
+          <ProtectedRoute platform>
+            <PlatformShell>
+              <PlatformCompaniesPage />
+            </PlatformShell>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/email"
+        element={
+          <ProtectedRoute platform>
+            <PlatformShell>
+              <PlatformEmailPage />
+            </PlatformShell>
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/change-password"
@@ -522,6 +563,28 @@ export default function App() {
           <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN']}>
             <Shell>
               <SettingsPage />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company"
+        element={
+          <ProtectedRoute roles={COMPANY_ADMINS}>
+            <Shell>
+              <CompanyProfilePage />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/invitations"
+        element={
+          <ProtectedRoute roles={INVITERS}>
+            <Shell>
+              <InvitationsPage />
             </Shell>
           </ProtectedRoute>
         }

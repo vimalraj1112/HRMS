@@ -18,7 +18,10 @@ export class ApiRequestError extends Error {
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
-export const companyLogoUrl = `${BASE_URL}/branding/logo`;
+/** Turns an API path such as `/branding/companies/:id/logo?v=…` into a URL the browser can load. */
+export function apiAssetUrl(path: string | null | undefined): string | null {
+  return path ? `${BASE_URL}${path}` : null;
+}
 
 export const api: AxiosInstance = axios.create({
   baseURL: BASE_URL,

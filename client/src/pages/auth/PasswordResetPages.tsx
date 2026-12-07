@@ -9,21 +9,26 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { toMessage } from '@/lib/api';
+import { passwordRules } from '@/lib/auth-helpers';
 import { forgotPasswordRequest, resetPasswordRequest } from '@/services/auth.service';
 
-/** Same rules the server enforces, so problems show before submitting. */
-const passwordRules = z
-  .string()
-  .min(8, 'Use at least 8 characters')
-  .max(128, 'Use at most 128 characters')
-  .regex(/[a-z]/, 'Include a lowercase letter')
-  .regex(/[A-Z]/, 'Include an uppercase letter')
-  .regex(/[0-9]/, 'Include a number');
-
-function AuthCard({ icon, title, subtitle, children }: { icon: ReactNode; title: string; subtitle: string; children: ReactNode }) {
+export function AuthCard({
+  icon,
+  title,
+  subtitle,
+  children,
+  wide = false,
+}: {
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+  /** A wider card for longer forms (company registration). */
+  wide?: boolean;
+}) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 bg-[radial-gradient(ellipse_at_top,var(--color-brand-100),transparent_60%)] px-4 py-10">
-      <div className="w-full max-w-md">
+      <div className={wide ? 'w-full max-w-2xl' : 'w-full max-w-md'}>
         <div className="mb-6 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/30">
             {icon}

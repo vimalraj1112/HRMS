@@ -1,5 +1,6 @@
 import {
   Banknote,
+  Building2,
   Bell,
   Briefcase,
   CalendarDays,
@@ -10,6 +11,7 @@ import {
   FileUp,
   LayoutDashboard,
   LifeBuoy,
+  MailPlus,
   Megaphone,
   Package,
   ScrollText,
@@ -20,6 +22,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { can } from '@/lib/permissions';
 import type { Role } from '@/types/api';
 
 /** A page in the menu. */
@@ -57,6 +60,10 @@ export const ALL_ROLES: Role[] = [
 const HR: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'];
 const PEOPLE_LEADS: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER'];
 const TALENT: Role[] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'RECRUITER'];
+/** Can edit the company profile and logo (settings:manage). */
+export const COMPANY_ADMINS: Role[] = ALL_ROLES.filter((role) => can(role, 'settings:manage'));
+/** Can invite people to the company (employee:create). */
+export const INVITERS: Role[] = ALL_ROLES.filter((role) => can(role, 'employee:create'));
 
 export const isGroup = (entry: NavEntry): entry is NavGroup => 'children' in entry;
 
@@ -156,7 +163,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Reports', to: '/reports', icon: ChartColumn, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'FINANCE'] },
       { label: 'Import data', to: '/imports', icon: FileUp, roles: ['SUPER_ADMIN', 'HR_ADMIN', 'FINANCE', 'RECRUITER'] },
       { label: 'Users & roles', to: '/users', icon: ShieldCheck, roles: HR },
+      { label: 'Invitations', to: '/invitations', icon: MailPlus, roles: INVITERS },
       { label: 'Audit logs', to: '/audit-logs', icon: ScrollText, roles: ['SUPER_ADMIN'] },
+      { label: 'Company profile', to: '/company', icon: Building2, roles: COMPANY_ADMINS },
       { label: 'Settings', to: '/settings', icon: Settings, roles: ['SUPER_ADMIN', 'HR_ADMIN'] },
       { label: 'Help center', to: '/help', icon: LifeBuoy, roles: ALL_ROLES },
     ],

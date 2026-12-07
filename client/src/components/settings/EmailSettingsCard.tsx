@@ -9,7 +9,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { CardSkeleton, ErrorState } from '@/components/ui/States';
 import { toMessage } from '@/lib/api';
 import { cn, formatDateTime } from '@/lib/utils';
-import { getEmailConfig, listEmailLogs, retryEmail, sendTestEmail, updateEmailConfig } from '@/services/email.service';
+import { getEmailConfig, listEmailLogs, retryEmail, sendTestEmail, updateEmailConfig, type EmailScope } from '@/services/email.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { EmailConfig, EmailConfigPayload, EmailLogEntry, EmailProvider } from '@/types/email';
 
@@ -57,13 +57,16 @@ const CATEGORY_LABELS: Record<string, string> = {
   PASSWORD_RESET: 'Password reset',
   PASSWORD_CHANGED: 'Password changed',
   TEST: 'Test',
+  INVITATION: 'Invitation',
+  COMPANY_VERIFICATION: 'Company email check',
+  COMPANY_STATUS: 'Company status',
 };
 
 /** Outgoing email: choose Off / SMTP / Brevo, send a test, and watch deliveries. Admins only. */
-export function EmailSettingsCard() {
+export function EmailSettingsCard({ scope = 'company' }: { scope?: EmailScope }) {
   const queryClient = useQueryClient();
   const myEmail = useAuthStore((state) => state.user?.email ?? '');
-  const config = useQuery({ queryKey: ['email', 'config'], queryFn: getEmailConfig });
+  const config = useQuery({ queryKey: ['email', scope, 'config'], queryFn: () => getEmailConfig(scope) });
   const [override, setOverride] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [testTo, setTestTo] = useState<string | null>(null);
@@ -74,9 +77,9 @@ export function EmailSettingsCard() {
   };
 
   const save = useMutation({
-    mutationFn: (payload: EmailConfigPayload) => updateEmailConfig(payload),
+    mutationFn: (payload: EmailConfigPayload) => updateEmailConfig(payload, scope),
     onSuccess: (saved) => {
-      queryClient.setQueryData(['email', 'config'], saved);
+      queryClient.setQueryData(['email', scope, 'config'], saved);
       void queryClient.invalidateQueries({ queryKey: ['auth', 'password-reset-available'] });
       setOverride(null);
       setErrors({});
@@ -86,14 +89,14 @@ export function EmailSettingsCard() {
   });
 
   const test = useMutation({
-    mutationFn: (to: string) => sendTestEmail(to),
+    mutationFn: (to: string) => sendTestEmail(to, scope),
     onSuccess: (_result, to) => {
       toast.success(`Test email sent to ${to}. Check the inbox (and spam folder).`);
-      void queryClient.invalidateQueries({ queryKey: ['email', 'logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['email', scope, 'logs'] });
     },
     onError: (error) => {
       toast.error(toMessage(error));
-      void queryClient.invalidateQueries({ queryKey: ['email', 'logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['email', scope, 'logs'] });
     },
   });
 
@@ -158,8 +161,12 @@ export function EmailSettingsCard() {
     <>
       <Card className="mt-6">
         <CardHeader
-          title="Email delivery"
-          description="Send alerts, payslip notices and password reset links by email."
+          title={scope === 'platform' ? 'Platform email sender' : 'Email delivery'}
+          description={
+            scope === 'platform'
+              ? 'Sends registration and approval emails, and emails for companies that have not set up their own sender.'
+              : 'Send alerts, payslip notices and password reset links by email.'
+          }
           action={statusBadge}
         />
 
@@ -358,21 +365,21 @@ export function EmailSettingsCard() {
         </CardFooter>
       </Card>
 
-      <EmailLogCard />
+      <EmailLogCard scope={scope} />
     </>
   );
 }
 
-function EmailLogCard() {
+function EmailLogCard({ scope }: { scope: EmailScope }) {
   const queryClient = useQueryClient();
-  const logs = useQuery({ queryKey: ['email', 'logs'], queryFn: () => listEmailLogs({ limit: 10 }), refetchInterval: 30_000 });
+  const logs = useQuery({ queryKey: ['email', scope, 'logs'], queryFn: () => listEmailLogs({ limit: 10 }, scope), refetchInterval: 30_000 });
 
   const retry = useMutation({
-    mutationFn: (id: string) => retryEmail(id),
+    mutationFn: (id: string) => retryEmail(id, scope),
     onSuccess: (result) => {
       if (result.status === 'SENT') toast.success('Email sent');
       else toast.error(result.error ?? 'The email could not be sent');
-      void queryClient.invalidateQueries({ queryKey: ['email', 'logs'] });
+      void queryClient.invalidateQueries({ queryKey: ['email', scope, 'logs'] });
     },
     onError: (error) => toast.error(toMessage(error)),
   });

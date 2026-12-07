@@ -47,6 +47,9 @@ export interface AuthUser {
   email: string;
   role: Role;
   mustChangePassword: boolean;
+  /** Runs the platform (approves companies); belongs to no company and has no HR workspace. */
+  isPlatformAdmin: boolean;
+  company: AuthCompany | null;
   employee: {
     id: string;
     employeeCode: string;
@@ -56,6 +59,14 @@ export interface AuthUser {
     department: { id: string; name: string } | null;
     designation: { id: string; name: string } | null;
   } | null;
+}
+
+export interface AuthCompany {
+  id: string;
+  name: string;
+  slug: string;
+  /** Path under the API prefix, or null when the company has no logo. */
+  logoUrl: string | null;
 }
 
 export interface AuthTokens {

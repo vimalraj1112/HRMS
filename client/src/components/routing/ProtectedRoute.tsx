@@ -9,9 +9,13 @@ import type { Role } from '@/types/api';
 interface ProtectedRouteProps {
   children: ReactNode;
   roles?: Role[];
+  /** Platform console pages: platform administrators only. Every other page is for company accounts only. */
+  platform?: boolean;
 }
 
-export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
+const SHARED_PATHS = new Set(['/change-password']);
+
+export function ProtectedRoute({ children, roles, platform = false }: ProtectedRouteProps) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
@@ -30,8 +34,9 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
   });
 
   useEffect(() => {
-    if (session.data && session.data.id !== user?.id) setUser(session.data);
-  }, [session.data, user?.id, setUser]);
+    // Keep the stored copy fresh (company name and logo can change while signed in).
+    if (session.data) setUser(session.data);
+  }, [session.data, setUser]);
 
   useEffect(() => {
     if (!session.isError) return;
@@ -58,7 +63,13 @@ export function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
     return <Navigate to="/change-password" replace />;
   }
 
-  if (roles && roles.length > 0 && user && !roles.includes(user.role)) {
+  // Account pages (such as /change-password) are shared; everything else belongs to one side.
+  if (user && !SHARED_PATHS.has(location.pathname)) {
+    if (platform && !user.isPlatformAdmin) return <Navigate to="/forbidden" replace />;
+    if (!platform && user.isPlatformAdmin) return <Navigate to="/platform" replace />;
+  }
+
+  if (!platform && roles && roles.length > 0 && user && !roles.includes(user.role)) {
     return <Navigate to="/forbidden" replace />;
   }
 

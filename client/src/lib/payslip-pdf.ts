@@ -1,5 +1,7 @@
 import type { jsPDF } from 'jspdf';
-import { companyLogoUrl } from '@/lib/api';
+import { apiAssetUrl } from '@/lib/api';
+import { addressLines, loadPayslipCompany, type PayslipCompany } from '@/lib/payslip-company';
+import { useAuthStore } from '@/stores/auth.store';
 import {
   amountInWords,
   formatPayslipDate,
@@ -11,20 +13,13 @@ const PAGE_WIDTH = 210;
 const MARGIN = 12;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-const COMPANY = {
-  name: 'SuperLink IT Services Private Limited',
-  address: [
-    '1st floor, Thimmaiah complex, Immadihalli main road,',
-    'Next to Bescom office, Whitefield, Bangalore - 560066',
-  ],
-};
-
 interface LogoAsset {
   dataUrl: string;
   format: 'PNG' | 'JPEG';
 }
 
 let cachedLogo: LogoAsset | null | undefined;
+let cachedLogoUrl: string | null = null;
 
 /** Keeps the logo crisp at 24 mm while avoiding a multi-megabyte PDF. */
 function shrinkLogo(dataUrl: string): Promise<string> {
@@ -54,9 +49,12 @@ function shrinkLogo(dataUrl: string): Promise<string> {
 }
 
 async function loadLogo(): Promise<LogoAsset | null> {
-  if (cachedLogo !== undefined) return cachedLogo;
+  const logoUrl = apiAssetUrl(useAuthStore.getState().user?.company?.logoUrl);
+  if (!logoUrl) return null;
+  if (cachedLogo !== undefined && cachedLogoUrl === logoUrl) return cachedLogo;
+  cachedLogoUrl = logoUrl;
   try {
-    const response = await fetch(companyLogoUrl);
+    const response = await fetch(logoUrl);
     if (!response.ok) throw new Error('Logo could not be loaded');
     const blob = await response.blob();
     const raw = await new Promise<string>((resolve, reject) => {
@@ -91,7 +89,7 @@ function field(
   doc.text(String(value ?? ''), columnX + labelWidth + 3, baseline);
 }
 
-function drawPayslip(doc: jsPDF, payslip: PayslipPrint, logo: LogoAsset | null) {
+function drawPayslip(doc: jsPDF, payslip: PayslipPrint, logo: LogoAsset | null, company: PayslipCompany) {
   const x = MARGIN;
   const w = CONTENT_WIDTH;
   const employee = payslip.employee;
@@ -113,10 +111,11 @@ function drawPayslip(doc: jsPDF, payslip: PayslipPrint, logo: LogoAsset | null) 
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(COMPANY.name, x + w / 2, 22, { align: 'center' });
+  doc.text(company.name, x + w / 2, 22, { align: 'center' });
   doc.setFontSize(8.5);
-  doc.text(COMPANY.address[0], x + w / 2, 28, { align: 'center' });
-  doc.text(COMPANY.address[1], x + w / 2, 32.5, { align: 'center' });
+  // Two lines fit between the name and the period line; longer addresses are wrapped and cut.
+  const address = addressLines(company.address).flatMap((line) => doc.splitTextToSize(line, w - 60) as string[]);
+  address.slice(0, 2).forEach((line, index) => doc.text(line, x + w / 2, 28 + index * 4.5, { align: 'center' }));
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -309,11 +308,11 @@ export async function downloadPayslips(items: PayslipPrint[], fileName: string):
   // jsPDF is large, so it is loaded only when someone actually downloads.
   const { jsPDF: JsPDF } = await import('jspdf');
   const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const logo = await loadLogo();
+  const [logo, company] = await Promise.all([loadLogo(), loadPayslipCompany()]);
 
   items.forEach((payslip, index) => {
     if (index > 0) doc.addPage();
-    drawPayslip(doc, payslip, logo);
+    drawPayslip(doc, payslip, logo, company);
   });
 
   doc.save(fileName);

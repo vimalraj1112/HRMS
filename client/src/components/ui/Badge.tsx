@@ -49,6 +49,10 @@ const TONE_BY_STATUS: Record<string, BadgeProps['tone']> = {
   COMPLETED: 'success',
   OPEN: 'info',
   PENDING: 'warning',
+  PENDING_VERIFICATION: 'warning',
+  PENDING_APPROVAL: 'warning',
+  ACCEPTED: 'success',
+  REVOKED: 'neutral',
   SUBMITTED: 'info',
   SCHEDULED: 'info',
   DRAFT: 'neutral',
@@ -70,10 +74,10 @@ const TONE_BY_STATUS: Record<string, BadgeProps['tone']> = {
   WITHDRAWN: 'neutral',
 };
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({ status, label, className }: { status: string; label?: string; className?: string }) {
   return (
     <Badge tone={TONE_BY_STATUS[status] ?? 'neutral'} dot className={className}>
-      {humanize(status)}
+      {label ?? humanize(status)}
     </Badge>
   );
 }

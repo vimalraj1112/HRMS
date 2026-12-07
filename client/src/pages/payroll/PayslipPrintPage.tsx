@@ -13,15 +13,11 @@ import {
   payslipBatchFileName,
   payslipFileName,
 } from '@/lib/payslip-format';
+import { addressLines, loadPayslipCompany, COMPANY_QUERY_KEY } from '@/lib/payslip-company';
 import { downloadPayslips } from '@/lib/payslip-pdf';
 import { useAuthStore } from '@/stores/auth.store';
 import { getPayslipPrint, getPayslipPrintSheet } from '@/services/payroll.service';
 import type { PayslipPrint, PayslipPrintSheet } from '@/types/payroll';
-
-const COMPANY = {
-  name: 'SuperLink IT Services Private Limited',
-  address: ['1st floor, Thimmaiah complex, Immadihalli main road,', 'Next to Bescom office, Whitefield, Bangalore - 560066'],
-};
 
 export function PayslipPrintPage() {
   const { id } = useParams<{ id: string }>();
@@ -133,6 +129,10 @@ function Notice({ message }: { message: string }) {
 }
 
 function PayslipSheet({ payslip }: { payslip: PayslipPrint }) {
+  // The employer is the signed-in user's own company (name and address from Company profile).
+  const company = useQuery({ queryKey: [...COMPANY_QUERY_KEY, 'payslip'], queryFn: loadPayslipCompany, staleTime: 60_000 });
+  const companyName = company.data?.name ?? '';
+  const companyAddress = addressLines(company.data?.address ?? '');
   const employee = payslip.employee;
   const fullName = [employee.firstName, employee.middleName, employee.lastName].filter(Boolean).join(' ');
 
@@ -186,10 +186,10 @@ function PayslipSheet({ payslip }: { payslip: PayslipPrint }) {
     <div className="payslip-sheet mx-auto mb-6 w-[210mm] min-h-[297mm] max-w-full bg-white px-[14mm] py-[12mm] text-[11px] leading-tight text-black shadow-md ring-1 ring-slate-300 print:mb-0 print:min-h-0 print:w-auto print:px-0 print:py-0 print:shadow-none print:ring-0">
       <header className="relative pb-1 text-center">
         <div className="absolute right-0 top-0">
-          <CompanyLogo className="h-[24mm] w-[24mm]" alt="SuperLink logo" />
+          <CompanyLogo className="h-[24mm] w-[24mm]" alt={`${companyName} logo`} />
         </div>
-        <h1 className="pt-4 text-[20px] font-bold tracking-tight">{COMPANY.name}</h1>
-        {COMPANY.address.map((line) => (
+        <h1 className="pt-4 text-[20px] font-bold tracking-tight">{companyName}</h1>
+        {companyAddress.map((line) => (
           <p key={line} className="mt-1 text-[11px] font-semibold">
             {line}
           </p>

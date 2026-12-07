@@ -28,23 +28,40 @@ function prettyRole(role: string | undefined): string {
     .join(' ');
 }
 
+/** Up to two letters for a logo placeholder: "Acme Labs" -> "AL". */
+function monogram(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+  return letters || 'HR';
+}
+
 function Brand() {
+  const companyName = useAuthStore((state) => state.user?.company?.name ?? null);
   return (
     <Link
       to="/dashboard"
-      className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      title={companyName ?? 'SuperLink HR'}
     >
       <CompanyLogo
-        className="h-8 w-8"
+        className="h-8 w-8 shrink-0"
         fallback={
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-[13px] font-bold tracking-tight text-white">
-            SL
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-[13px] font-bold tracking-tight text-white">
+            {companyName ? monogram(companyName) : 'SL'}
           </span>
         }
       />
-      <span className="text-[17px] font-semibold tracking-tight text-slate-900">
-        SuperLink<span className="text-brand-600"> HR</span>
-      </span>
+      {companyName ? (
+        <span className="truncate text-[15px] font-semibold tracking-tight text-slate-900">{companyName}</span>
+      ) : (
+        <span className="text-[17px] font-semibold tracking-tight text-slate-900">
+          SuperLink<span className="text-brand-600"> HR</span>
+        </span>
+      )}
     </Link>
   );
 }
