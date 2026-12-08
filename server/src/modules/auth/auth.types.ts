@@ -28,6 +28,11 @@ export interface AuthUserPayload {
   isPlatformAdmin: boolean;
   company: AuthCompanySummary | null;
   employee: AuthEmployeeSummary | null;
+  /**
+   * What this account may do, from the server's role map. Clients use it only to
+   * hide what would be refused; every request is still authorised on the server.
+   */
+  permissions: string[];
 }
 
 export interface AuthTokensPayload {

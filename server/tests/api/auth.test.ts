@@ -70,6 +70,18 @@ describe('GET /api/v1/auth/me', () => {
     expect(response.body.data.role).toBe('HR_ADMIN');
   });
 
+  it("includes the role's permissions so clients can hide what would be refused", async () => {
+    const response = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .expect(200);
+
+    const permissions = response.body.data.permissions as string[];
+    expect(permissions).toContain('employee:create');
+    expect(permissions).toContain('leave:approve:hr');
+    expect(permissions).not.toContain('payroll:process');
+  });
+
   it('rejects a missing token', async () => {
     const response = await request(app).get('/api/v1/auth/me').expect(401);
     expect(response.body.success).toBe(false);

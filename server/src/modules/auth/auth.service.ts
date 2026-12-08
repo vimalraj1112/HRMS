@@ -1,5 +1,6 @@
 import { AuditAction, type User } from '@prisma/client';
 import { env } from '../../config/env';
+import { ROLE_PERMISSIONS } from '../../config/rbac';
 import { logger } from '../../config/logger';
 import { prisma } from '../../config/prisma';
 import { recordAudit, type RequestMeta } from '../../services/audit.service';
@@ -81,6 +82,8 @@ function sanitizeUser(user: UserWithEmployee): AuthUserPayload {
     isPlatformAdmin: user.isPlatformAdmin,
     company: user.isPlatformAdmin ? null : companySummary(user.company),
     employee: user.employee,
+    // Platform operators have no company workspace, so no company permissions.
+    permissions: user.isPlatformAdmin ? [] : [...ROLE_PERMISSIONS[user.role]],
   };
 }
 
