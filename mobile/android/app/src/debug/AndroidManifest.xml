@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Cleartext for debug builds is set in build.gradle.kts (usesCleartextTraffic placeholder). -->
+</manifest>
