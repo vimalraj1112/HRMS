@@ -30,6 +30,11 @@ x-api-environment: &api-environment
   BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD}
   BOOTSTRAP_ADMIN_FIRST_NAME: ${BOOTSTRAP_ADMIN_FIRST_NAME:-Super}
   BOOTSTRAP_ADMIN_LAST_NAME: ${BOOTSTRAP_ADMIN_LAST_NAME:-Admin}
+  # Fresh installs only: the first company's name (an existing install keeps its own).
+  BOOTSTRAP_COMPANY_NAME: ${BOOTSTRAP_COMPANY_NAME:-}
+  # The Platform Admin approves new company sign-ups. Skipped when the email is empty.
+  BOOTSTRAP_PLATFORM_ADMIN_EMAIL: ${BOOTSTRAP_PLATFORM_ADMIN_EMAIL:-}
+  BOOTSTRAP_PLATFORM_ADMIN_PASSWORD: ${BOOTSTRAP_PLATFORM_ADMIN_PASSWORD:-}
   # Demo data only (RUN_SEED=true). Left at the demo default, the seed refuses to run in production.
   SEED_SUPER_ADMIN_PASSWORD: ${SEED_SUPER_ADMIN_PASSWORD:-ChangeMe@123}
   SEED_HR_ADMIN_PASSWORD: ${SEED_HR_ADMIN_PASSWORD:-ChangeMe@123}
