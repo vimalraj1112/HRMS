@@ -10,6 +10,7 @@ import {
   getOverviewReportController,
   getLeaveReportController,
   getPayrollReportController,
+  getUtilisationReportController,
 } from './reports.controller';
 import {
   exportReportQuerySchema,
@@ -54,6 +55,13 @@ reportsRouter.get(
   requirePermission(PERMISSIONS.REPORTS_FINANCE),
   validate({ query: payrollReportQuerySchema }),
   getPayrollReportController,
+);
+
+reportsRouter.get(
+  '/utilisation',
+  requirePermission(PERMISSIONS.REPORTS_HR, PERMISSIONS.REPORTS_FINANCE),
+  validate({ query: rangeQuerySchema }),
+  getUtilisationReportController,
 );
 
 reportsRouter.get(

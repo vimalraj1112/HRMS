@@ -912,6 +912,52 @@ async function seedCompanyData(): Promise<void> {
   }
   console.log(`  assets: ${ASSETS.length}`);
 
+  // Projects for project timesheets: each belongs to one department, and people
+  // from any department can be members (Ananya, in Engineering, also works on a
+  // Support contract).
+  const PROJECTS = [
+    {
+      code: 'ENG-PORTAL', name: 'Client Portal Rebuild', department: 'ENG', manager: 'manager.eng@superlink.local',
+      clientName: 'Acme Retail', defaultBillingType: 'BILLABLE' as const,
+      members: ['ananya@superlink.local', 'vikram@superlink.local', 'meera@superlink.local'],
+    },
+    {
+      code: 'SUP-AMC', name: 'Annual Support Contract', department: 'SUP', manager: 'manager.support@superlink.local',
+      clientName: 'Northwind Logistics', defaultBillingType: 'BILLABLE' as const,
+      members: ['ananya@superlink.local', 'lakshmi@superlink.local', 'aman@superlink.local'],
+    },
+    {
+      code: 'ENG-INT', name: 'Internal Tools', department: 'ENG', manager: 'manager.eng@superlink.local',
+      clientName: null, defaultBillingType: 'NON_BILLABLE' as const,
+      members: ['vikram@superlink.local', 'arjun@superlink.local'],
+    },
+  ];
+  const employeeIdByEmail = new Map(createdEmployees.map((entry) => [entry.email, entry.id]));
+  for (const definition of PROJECTS) {
+    const departmentId = departmentMap.get(definition.department);
+    const managerId = employeeIdByEmail.get(definition.manager);
+    if (!departmentId || !managerId) continue;
+    const fields = {
+      name: definition.name,
+      departmentId,
+      managerId,
+      clientName: definition.clientName,
+      defaultBillingType: definition.defaultBillingType,
+      startDate: dayOffset(-120),
+    };
+    const project = await prisma.project.upsert({
+      where: { companyId_code: { companyId, code: definition.code } },
+      create: { code: definition.code, ...fields },
+      update: fields,
+    });
+    const memberIds = definition.members.map((email) => employeeIdByEmail.get(email)).filter((id): id is string => Boolean(id));
+    await prisma.projectMember.createMany({
+      data: memberIds.map((employeeId) => ({ projectId: project.id, employeeId })),
+      skipDuplicates: true,
+    });
+  }
+  console.log(`  projects: ${PROJECTS.length}`);
+
   console.log('\nSeed complete. Development credentials:');
   for (const entry of createdEmployees) {
     console.log(`  ${entry.role.padEnd(11)} ${entry.email}`);

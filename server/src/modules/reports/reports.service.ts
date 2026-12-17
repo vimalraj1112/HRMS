@@ -10,12 +10,15 @@ const DEFAULT_RANGE_DAYS = 30;
 /** Headcount report covers every status the employee table can hold. */
 const HEADCOUNT_STATUSES: EmployeeStatus[] = ['ACTIVE', 'ON_NOTICE', 'SUSPENDED', 'RESIGNED', 'TERMINATED'];
 
-export const REPORT_PERMISSIONS: Record<ReportType, Permission> = {
-  overview: PERMISSIONS.REPORTS_HR,
-  headcount: PERMISSIONS.REPORTS_HR,
-  attendance: PERMISSIONS.REPORTS_HR,
-  leave: PERMISSIONS.REPORTS_HR,
-  payroll: PERMISSIONS.REPORTS_FINANCE,
+/** Who may run each report: any one of the listed permissions. */
+export const REPORT_PERMISSIONS: Record<ReportType, readonly Permission[]> = {
+  overview: [PERMISSIONS.REPORTS_HR],
+  headcount: [PERMISSIONS.REPORTS_HR],
+  attendance: [PERMISSIONS.REPORTS_HR],
+  leave: [PERMISSIONS.REPORTS_HR],
+  payroll: [PERMISSIONS.REPORTS_FINANCE],
+  // Billable hours matter to finance as much as to HR.
+  utilisation: [PERMISSIONS.REPORTS_HR, PERMISSIONS.REPORTS_FINANCE],
 };
 
 export type ReportRow = Record<string, string | number>;
@@ -301,6 +304,135 @@ async function getPayrollReport(month: number, year: number): Promise<ReportPayl
   return { report: 'payroll', period: { month, year }, summary, rows };
 }
 
+type UtilisationRow = {
+  section: 'Department' | 'Project' | 'Employee';
+  department: string;
+  project: string;
+  name: string;
+  billableHours: number;
+  nonBillableHours: number;
+  exceptionalHours: number;
+  totalHours: number;
+  billablePercent: number;
+};
+
+interface HourBucket {
+  billable: number;
+  nonBillable: number;
+  exceptional: number;
+}
+
+const hoursOf = (minutes: number): number => round2(minutes / 60);
+
+function bucketRow(
+  section: UtilisationRow['section'],
+  labels: Pick<UtilisationRow, 'department' | 'project' | 'name'>,
+  bucket: HourBucket,
+): UtilisationRow {
+  const total = bucket.billable + bucket.nonBillable + bucket.exceptional;
+  return {
+    section,
+    ...labels,
+    billableHours: hoursOf(bucket.billable),
+    nonBillableHours: hoursOf(bucket.nonBillable),
+    exceptionalHours: hoursOf(bucket.exceptional),
+    totalHours: hoursOf(total),
+    billablePercent: total > 0 ? round2((bucket.billable / total) * 100) : 0,
+  };
+}
+
+function addMinutes(bucket: HourBucket, billingType: string, minutes: number): void {
+  if (billingType === 'BILLABLE') bucket.billable += minutes;
+  else if (billingType === 'NON_BILLABLE') bucket.nonBillable += minutes;
+  else bucket.exceptional += minutes;
+}
+
+/**
+ * Approved project time in the range, Department → Project → Employee, with a
+ * subtotal row for each department and project. Time still waiting for
+ * approval is reported only as a summary figure.
+ */
+async function getUtilisationReport(range: ReportRange): Promise<ReportPayload> {
+  const entries = await prisma.timesheetEntry.findMany({
+    where: { date: { gte: range.from, lte: range.to }, status: { in: ['APPROVED', 'SUBMITTED'] } },
+    select: {
+      minutes: true,
+      billingType: true,
+      status: true,
+      employee: { select: { employeeCode: true, firstName: true, lastName: true } },
+      project: { select: { code: true, name: true, department: { select: { name: true } } } },
+    },
+  });
+
+  type ProjectGroup = { bucket: HourBucket; employees: Map<string, HourBucket> };
+  const departments = new Map<string, { bucket: HourBucket; projects: Map<string, ProjectGroup> }>();
+  const overall: HourBucket = { billable: 0, nonBillable: 0, exceptional: 0 };
+  let pendingMinutes = 0;
+  const people = new Set<string>();
+  const projectsSeen = new Set<string>();
+
+  for (const entry of entries) {
+    if (entry.status === 'SUBMITTED') {
+      pendingMinutes += entry.minutes;
+      continue;
+    }
+    const departmentName = entry.project.department.name;
+    const projectName = `${entry.project.code} - ${entry.project.name}`;
+    const employeeName = `${entry.employee.employeeCode} - ${entry.employee.firstName} ${entry.employee.lastName}`;
+    people.add(entry.employee.employeeCode);
+    projectsSeen.add(entry.project.code);
+
+    let department = departments.get(departmentName);
+    if (!department) {
+      department = { bucket: { billable: 0, nonBillable: 0, exceptional: 0 }, projects: new Map() };
+      departments.set(departmentName, department);
+    }
+    let project = department.projects.get(projectName);
+    if (!project) {
+      project = { bucket: { billable: 0, nonBillable: 0, exceptional: 0 }, employees: new Map() };
+      department.projects.set(projectName, project);
+    }
+    let employee = project.employees.get(employeeName);
+    if (!employee) {
+      employee = { billable: 0, nonBillable: 0, exceptional: 0 };
+      project.employees.set(employeeName, employee);
+    }
+
+    for (const bucket of [overall, department.bucket, project.bucket, employee]) {
+      addMinutes(bucket, entry.billingType, entry.minutes);
+    }
+  }
+
+  const byName = <T>(map: Map<string, T>) => [...map.entries()].sort(([left], [right]) => left.localeCompare(right));
+  const rows: UtilisationRow[] = [];
+  for (const [departmentName, department] of byName(departments)) {
+    rows.push(bucketRow('Department', { department: departmentName, project: '', name: departmentName }, department.bucket));
+    for (const [projectName, project] of byName(department.projects)) {
+      rows.push(bucketRow('Project', { department: departmentName, project: projectName, name: projectName }, project.bucket));
+      for (const [employeeName, employee] of byName(project.employees)) {
+        rows.push(bucketRow('Employee', { department: departmentName, project: projectName, name: employeeName }, employee));
+      }
+    }
+  }
+
+  const totals = bucketRow('Department', { department: '', project: '', name: '' }, overall);
+  return {
+    report: 'utilisation',
+    range: { from: range.fromLabel, to: range.toLabel },
+    summary: {
+      totalHours: totals.totalHours,
+      billableHours: totals.billableHours,
+      nonBillableHours: totals.nonBillableHours,
+      exceptionalHours: totals.exceptionalHours,
+      billablePercent: totals.billablePercent,
+      pendingApprovalHours: hoursOf(pendingMinutes),
+      projects: projectsSeen.size,
+      employees: people.size,
+    },
+    rows,
+  };
+}
+
 export async function buildReport(input: BuildReportInput): Promise<ReportPayload> {
   if (input.report === 'payroll') {
     if (input.month === undefined || input.year === undefined) {
@@ -314,6 +446,7 @@ export async function buildReport(input: BuildReportInput): Promise<ReportPayloa
   if (input.report === 'overview') return getOverviewReport(range);
   if (input.report === 'headcount') return getHeadcountReport(range);
   if (input.report === 'attendance') return getAttendanceReport(range);
+  if (input.report === 'utilisation') return getUtilisationReport(range);
   return getLeaveReport(range);
 }
 

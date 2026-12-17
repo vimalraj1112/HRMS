@@ -296,6 +296,35 @@ enum AuditAction {
   INVITATION_CREATE
   INVITATION_ACCEPT
   INVITATION_REVOKE
+  PROJECT_CREATE
+  PROJECT_UPDATE
+  PROJECT_DELETE
+  PROJECT_MEMBERS_UPDATE
+  TIMESHEET_SAVE
+  TIMESHEET_SUBMIT
+  TIMESHEET_APPROVE
+  TIMESHEET_REJECT
+}
+
+/// How logged time is charged: to the client, internally, or as an exception to the normal rules.
+enum BillingType {
+  BILLABLE
+  NON_BILLABLE
+  EXCEPTIONAL
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum TimesheetEntryStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
 }
 
 enum AssetCategory {
@@ -396,6 +425,10 @@ model Company {
   auditLogs                AuditLog[]
   emailLogs                EmailLog[]
   emailConfig              EmailConfig?
+  projects                 Project[]
+  projectMembers           ProjectMember[]
+  timesheetWeeks           TimesheetWeek[]
+  timesheetEntries         TimesheetEntry[]
 
   @@index([status])
   @@map("companies")
@@ -538,6 +571,7 @@ model Department {
   announcements Announcement[] @relation("AnnouncementDepartment")
   jobOpenings   JobOpening[]
   offers        Offer[]        @relation("OfferDepartment")
+  projects      Project[]
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
@@ -645,6 +679,11 @@ model Employee {
   markedAttendance    Attendance[]        @relation("AttendanceMarkedBy")
   assetsAssigned      Asset[]             @relation("AssetAssignedTo")
   assetAssignments    AssetAssignment[]   @relation("AssetAssignmentEmployee")
+  projectsManaged     Project[]           @relation("ProjectManager")
+  projectMemberships  ProjectMember[]
+  timesheetWeeks      TimesheetWeek[]
+  timesheetEntries    TimesheetEntry[]    @relation("TimesheetEntryEmployee")
+  timesheetApprovals  TimesheetEntry[]    @relation("TimesheetEntryApprover")
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
@@ -1750,4 +1789,122 @@ model ChecklistTask {
   @@index([owner, status])
   @@index([companyId])
   @@map("checklist_tasks")
+}
+
+// ── Projects & project timesheets ────────────────────────────
+
+/// A piece of work employees log time to. Belongs to one department; anyone
+/// from any department can be a member.
+model Project {
+  id                 String        @id @default(uuid()) @db.Uuid
+  companyId          String        @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  departmentId       String        @map("department_id") @db.Uuid
+  code               String        @db.VarChar(20)
+  name               String        @db.VarChar(160)
+  clientName         String?       @map("client_name") @db.VarChar(160)
+  description        String?       @db.Text
+  /// Approves the time logged to this project.
+  managerId          String        @map("manager_id") @db.Uuid
+  defaultBillingType BillingType   @default(BILLABLE) @map("default_billing_type")
+  status             ProjectStatus @default(ACTIVE)
+  startDate          DateTime?     @map("start_date") @db.Date
+  endDate            DateTime?     @map("end_date") @db.Date
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  department Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  manager    Employee         @relation("ProjectManager", fields: [managerId], references: [id], onDelete: Restrict)
+  members    ProjectMember[]
+  entries    TimesheetEntry[]
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, code])
+  @@index([departmentId])
+  @@index([managerId])
+  @@index([status])
+  @@index([companyId])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  role              String?   @db.VarChar(80)
+  allocationPercent Int?      @map("allocation_percent")
+  /// Time can be logged only between these dates (open-ended when null).
+  startDate         DateTime? @map("start_date") @db.Date
+  endDate           DateTime? @map("end_date") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, employeeId])
+  @@index([employeeId])
+  @@index([companyId])
+  @@map("project_members")
+}
+
+/// One employee's Monday-Sunday timesheet. Its status is worked out from its entries.
+model TimesheetWeek {
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  employeeId  String    @map("employee_id") @db.Uuid
+  weekStart   DateTime  @map("week_start") @db.Date
+  submittedAt DateTime? @map("submitted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  entries  TimesheetEntry[]
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([employeeId, weekStart])
+  @@index([weekStart])
+  @@index([companyId])
+  @@map("timesheet_weeks")
+}
+
+/// Time on one project on one day. Each project's lines are approved by that
+/// project's manager, so the status lives here rather than on the week.
+model TimesheetEntry {
+  id           String               @id @default(uuid()) @db.Uuid
+  companyId    String               @default(dbgenerated("(current_setting('app.company_id'::text))::uuid")) @map("company_id") @db.Uuid
+  weekId       String               @map("week_id") @db.Uuid
+  employeeId   String               @map("employee_id") @db.Uuid
+  projectId    String               @map("project_id") @db.Uuid
+  date         DateTime             @db.Date
+  minutes      Int
+  billingType  BillingType          @map("billing_type")
+  /// What was done; required for exceptional time.
+  description  String?              @db.VarChar(500)
+  status       TimesheetEntryStatus @default(DRAFT)
+  /// The project manager at the time of submission.
+  approverId   String?              @map("approver_id") @db.Uuid
+  decidedById  String?              @map("decided_by_id") @db.Uuid
+  decidedAt    DateTime?            @map("decided_at")
+  decisionNote String?              @map("decision_note") @db.VarChar(500)
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+
+  week     TimesheetWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  employee Employee      @relation("TimesheetEntryEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  approver Employee?     @relation("TimesheetEntryApprover", fields: [approverId], references: [id], onDelete: SetNull)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([weekId, projectId])
+  @@index([projectId, date])
+  @@index([approverId, status])
+  @@index([employeeId, date])
+  @@index([status])
+  @@index([companyId])
+  @@map("timesheet_entries")
 }

@@ -46,7 +46,9 @@ import { JobsPage } from '@/pages/recruitment/JobsPage';
 import { OffersPage } from '@/pages/recruitment/OffersPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
+import { ProjectTimesheetPage } from '@/pages/timesheets/ProjectTimesheetPage';
 import { TimesheetsPage } from '@/pages/timesheets/TimesheetsPage';
+import { ProjectsPage } from '@/pages/projects/ProjectsPage';
 import { ShiftsPage } from '@/pages/shifts/ShiftsPage';
 import { ImportPage } from '@/pages/imports/ImportPage';
 import { ChecklistsPage } from '@/pages/checklists/ChecklistsPage';
@@ -237,6 +239,28 @@ export default function App() {
           <ProtectedRoute>
             <Shell>
               <TimesheetsPage mode="my" />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/timesheets/projects"
+        element={
+          <ProtectedRoute>
+            <Shell>
+              <ProjectTimesheetPage />
+            </Shell>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/projects"
+        element={
+          <ProtectedRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'MANAGER', 'FINANCE']}>
+            <Shell>
+              <ProjectsPage />
             </Shell>
           </ProtectedRoute>
         }

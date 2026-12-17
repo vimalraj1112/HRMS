@@ -264,13 +264,49 @@ export const HELP_FAQS: HelpFaq[] = [
     category: 'attendance',
     question: 'How is my weekly timesheet calculated?',
     answer: [
-      'Timesheets run Monday to Sunday and are built from attendance — there is nothing to fill in separately. Your standard hours and weekly offs come from your shift: on the General shift that is 8 hours Monday to Friday with Saturday and Sunday off (40 hours a week). Work on a weekly off counts as overtime.',
+      'My Timesheet runs Monday to Sunday and is built from attendance — there is nothing to fill in for it. (Hours on projects are logged separately on the Project timesheet.) Your standard hours and weekly offs come from your shift: on the General shift that is 8 hours Monday to Friday with Saturday and Sunday off (40 hours a week). Work on a weekly off counts as overtime.',
       'Hours come from check-in and check-out times. Approved leave and holidays are credited automatically. Days with no attendance show as unmarked.',
       'Managers, HR and Finance can view and print timesheets for the people they are responsible for.',
     ],
     links: [
       { label: 'My Timesheet', to: '/timesheets/my' },
       { label: 'All timesheets', to: '/timesheets' },
+    ],
+  },
+  {
+    id: 'project-timesheet',
+    category: 'attendance',
+    question: 'How do I log my hours on projects?',
+    answer: [
+      'Open Attendance → Project timesheet. Add a line for each project you worked on, choose Billable, Non-billable or Exceptional, and type your hours under each day (7.5 or 7:30 both work). The project sets the usual billing type; change it when a piece of work is different. Exceptional time — outside the normal rules, such as a weekend outage — needs a reason.',
+      'Save a draft as you go and press Submit for approval at the end of the week. Each project’s lines go to that project’s manager; if you work on three projects, up to three managers approve them. The row under the grid compares your logged hours with your clock-in hours and flags days that differ.',
+      'Submitted lines are locked. If a manager rejects a line you are notified with the reason; correct it and submit again. Approved lines stay locked for good.',
+      'Only projects you are a member of are listed. Ask HR to add you to a project.',
+    ],
+    links: [{ label: 'Project timesheet', to: '/timesheets/projects' }],
+  },
+  {
+    id: 'project-timesheet-approvals',
+    category: 'attendance',
+    question: 'How do I approve project time?',
+    answer: [
+      'If you manage a project, the Project timesheet page has an Approvals tab listing each person’s submitted time on your projects, week by week, split into billable, non-billable and exceptional hours. Exceptional lines are highlighted with their reason.',
+      'Approve or reject one at a time or select several. A rejection needs a reason, which is sent to the employee. Your own hours on a project you manage go to HR, who can approve time on every project.',
+    ],
+    links: [{ label: 'Approvals', to: '/timesheets/projects?tab=approvals' }],
+  },
+  {
+    id: 'projects-setup',
+    category: 'attendance',
+    question: 'How do I set up projects?',
+    answer: [
+      'HR creates projects under Employees → Projects. Each project has a unique code, belongs to one department and has a project manager, who approves the time logged to it. Set the default billing type and, optionally, the client and start and end dates.',
+      'Use the members button to add the people who log time to it. Anyone from any department can be a member of any number of projects; their home department does not change.',
+      'Only active projects take new time. Put a finished project on hold or archive it; a project with logged time cannot be deleted. The Project hours report (Reports) totals approved time by department, project and employee.',
+    ],
+    links: [
+      { label: 'Projects', to: '/projects' },
+      { label: 'Reports', to: '/reports' },
     ],
   },
   {

@@ -33,7 +33,8 @@ const MONTHS = [
 interface ReportOption {
   value: ReportType;
   label: string;
-  permission: 'reports:hr' | 'reports:finance';
+  /** Any one of these lets the user run the report. */
+  permission: 'reports:hr' | 'reports:finance' | 'either';
 }
 
 const REPORT_OPTIONS: ReportOption[] = [
@@ -42,6 +43,7 @@ const REPORT_OPTIONS: ReportOption[] = [
   { value: 'attendance', label: 'Attendance by day', permission: 'reports:hr' },
   { value: 'leave', label: 'Leave by type', permission: 'reports:hr' },
   { value: 'payroll', label: 'Payroll by payslip', permission: 'reports:finance' },
+  { value: 'utilisation', label: 'Project hours (billable / non-billable)', permission: 'either' },
 ];
 
 const MONEY_KEYS = new Set(['gross', 'deductions', 'net', 'totalGross', 'totalDeductions', 'totalNet']);
@@ -62,7 +64,7 @@ export function ReportsPage() {
   const canHr = can(role, 'reports:hr');
   const canFinance = can(role, 'reports:finance');
   const available = REPORT_OPTIONS.filter((option) =>
-    option.permission === 'reports:hr' ? canHr : canFinance,
+    option.permission === 'either' ? canHr || canFinance : option.permission === 'reports:hr' ? canHr : canFinance,
   );
 
   const [reportDraft, setReportDraft] = useState<ReportType | ''>('');

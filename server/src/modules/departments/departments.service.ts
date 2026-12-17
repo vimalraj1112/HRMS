@@ -157,12 +157,15 @@ export async function updateDepartment(
 export async function deleteDepartment(id: string, actor: Actor, meta: RequestMeta) {
   const department = await prisma.department.findUnique({
     where: { id },
-    select: { id: true, name: true, code: true, _count: { select: { employees: true } } },
+    select: { id: true, name: true, code: true, _count: { select: { employees: true, projects: true } } },
   });
   if (!department) throw ApiError.notFound('Department not found');
 
   if (department._count.employees > 0) {
     throw ApiError.conflict('This department still has employees. Deactivate it instead of deleting it.');
+  }
+  if (department._count.projects > 0) {
+    throw ApiError.conflict('This department still has projects. Move or delete them, or deactivate the department instead.');
   }
 
   await prisma.department.delete({ where: { id } });

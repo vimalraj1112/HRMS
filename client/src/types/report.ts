@@ -1,4 +1,4 @@
-export type ReportType = 'overview' | 'headcount' | 'attendance' | 'leave' | 'payroll';
+export type ReportType = 'overview' | 'headcount' | 'attendance' | 'leave' | 'payroll' | 'utilisation';
 
 export type ReportRow = Record<string, string | number>;
 

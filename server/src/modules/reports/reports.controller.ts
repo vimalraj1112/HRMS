@@ -8,7 +8,7 @@ import { getQuery } from '../../utils/request';
 import * as reportsService from './reports.service';
 import type { ExportReportQuery, PayrollReportQuery, RangeQuery } from './reports.validator';
 
-async function rangeReport(report: 'overview' | 'headcount' | 'attendance' | 'leave', req: Request) {
+async function rangeReport(report: 'overview' | 'headcount' | 'attendance' | 'leave' | 'utilisation', req: Request) {
   const query = getQuery<RangeQuery>(req);
   return reportsService.buildReport({ report, from: query.from, to: query.to });
 }
@@ -29,6 +29,11 @@ export async function getLeaveReportController(req: Request, res: Response): Pro
   sendSuccess(res, await rangeReport('leave', req), 'Report generated');
 }
 
+/** Project hours by department, project and employee, split by billing type. */
+export async function getUtilisationReportController(req: Request, res: Response): Promise<void> {
+  sendSuccess(res, await rangeReport('utilisation', req), 'Report generated');
+}
+
 export async function getPayrollReportController(req: Request, res: Response): Promise<void> {
   const query = getQuery<PayrollReportQuery>(req);
   sendSuccess(
@@ -47,7 +52,7 @@ export async function exportReportController(req: Request, res: Response): Promi
   if (!user) throw ApiError.unauthorized();
 
   const query = getQuery<ExportReportQuery>(req);
-  if (!hasPermission(user.role, reportsService.REPORT_PERMISSIONS[query.report])) {
+  if (!reportsService.REPORT_PERMISSIONS[query.report].some((permission) => hasPermission(user.role, permission))) {
     throw ApiError.forbidden('You do not have permission to export this report');
   }
 

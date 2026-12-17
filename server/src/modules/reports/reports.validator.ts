@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dateOnlySchema } from '../../validators/common.validator';
 
-export const REPORT_TYPES = ['overview', 'headcount', 'attendance', 'leave', 'payroll'] as const;
+export const REPORT_TYPES = ['overview', 'headcount', 'attendance', 'leave', 'payroll', 'utilisation'] as const;
 
 export type ReportType = (typeof REPORT_TYPES)[number];
 

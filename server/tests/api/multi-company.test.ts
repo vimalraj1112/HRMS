@@ -375,6 +375,7 @@ describe('multi-company platform', () => {
       superlinkDb.checklistTask.findFirst({ select: { id: true } }),
       superlinkDb.checklistTemplate.findFirst({ select: { id: true } }),
       superlinkDb.auditLog.findFirst({ select: { id: true } }),
+      superlinkDb.project.findFirst({ select: { id: true } }),
     ]);
     const ids = samples.flatMap((row) => (row ? [row.id] : []));
     expect(ids.length).toBeGreaterThan(10);

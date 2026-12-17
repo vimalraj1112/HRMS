@@ -83,6 +83,7 @@ export const NAV_SECTIONS: NavSection[] = [
         children: [
           { label: 'My attendance', to: '/attendance/my', roles: ALL_ROLES },
           { label: 'My timesheet', to: '/timesheets/my', roles: ALL_ROLES },
+          { label: 'Project timesheet', to: '/timesheets/projects', roles: ALL_ROLES },
           { label: 'Team attendance', to: '/attendance/team', roles: PEOPLE_LEADS },
           { label: 'All attendance', to: '/attendance', roles: HR },
           { label: 'Timesheets', to: '/timesheets', roles: [...PEOPLE_LEADS, 'FINANCE'] },
@@ -123,6 +124,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { label: 'Directory', to: '/employees', roles: PEOPLE_LEADS },
           { label: 'Org chart', to: '/org-chart', roles: PEOPLE_LEADS },
           { label: 'Departments', to: '/departments', roles: HR },
+          { label: 'Projects', to: '/projects', roles: [...PEOPLE_LEADS, 'FINANCE'] },
           { label: 'Designations', to: '/designations', roles: HR },
         ],
       },

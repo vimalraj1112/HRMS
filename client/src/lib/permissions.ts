@@ -25,6 +25,11 @@ export type ClientPermission =
   | 'timesheet:read:own'
   | 'timesheet:read:team'
   | 'timesheet:read:any'
+  | 'timesheet:log:own'
+  | 'timesheet:approve:project'
+  | 'timesheet:approve:any'
+  | 'project:read'
+  | 'project:manage'
   | 'leave:apply'
   | 'leave:read:own'
   | 'leave:read:any'
@@ -74,6 +79,9 @@ const SELF_SERVICE: ClientPermission[] = [
   'attendance:mark',
   'attendance:read:own',
   'timesheet:read:own',
+  'timesheet:log:own',
+  // Whether someone actually manages a project is checked against the project.
+  'timesheet:approve:project',
   'leave:apply',
   'leave:read:own',
   'leaveType:read',
@@ -106,6 +114,9 @@ const HR_STAFF: ClientPermission[] = [
   'shift:manage',
   'checklist:manage',
   'timesheet:read:any',
+  'timesheet:approve:any',
+  'project:read',
+  'project:manage',
   'leave:read:any',
   'leave:approve:manager',
   'leave:approve:hr',
@@ -150,6 +161,8 @@ export const ROLE_PERMISSIONS: Record<Role, ClientPermission[]> = {
     'shift:manage',
     'checklist:manage',
     'timesheet:read:any',
+    'timesheet:approve:any',
+    'project:read',
     'leave:read:any',
     'leave:approve:manager',
     'leave:approve:hr',
@@ -166,6 +179,7 @@ export const ROLE_PERMISSIONS: Record<Role, ClientPermission[]> = {
     'designation:read',
     'attendance:read:team',
     'timesheet:read:team',
+    'project:read',
     'leave:read:any',
     'leave:approve:manager',
   ],
@@ -176,6 +190,7 @@ export const ROLE_PERMISSIONS: Record<Role, ClientPermission[]> = {
     'designation:read',
     'attendance:read:any',
     'timesheet:read:any',
+    'project:read',
     'salary:read:any',
     'salary:manage',
     'payroll:read',

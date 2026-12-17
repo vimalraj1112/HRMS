@@ -446,16 +446,21 @@ export async function deleteEmployee(id: string, actor: Actor, meta: RequestMeta
     throw ApiError.unprocessable('Only resigned or terminated employees can be removed. Change the status first.');
   }
 
-  const [attendance, leaves, payslips] = await Promise.all([
+  const [attendance, leaves, payslips, timesheetEntries, managedProjects] = await Promise.all([
     prisma.attendance.count({ where: { employeeId: id } }),
     prisma.leaveRequest.count({ where: { employeeId: id } }),
     prisma.payslip.count({ where: { employeeId: id } }),
+    prisma.timesheetEntry.count({ where: { employeeId: id } }),
+    prisma.project.count({ where: { managerId: id } }),
   ]);
 
-  if (attendance + leaves + payslips > 0) {
+  if (attendance + leaves + payslips + timesheetEntries > 0) {
     throw ApiError.conflict(
-      'This employee has attendance, leave or payroll history and cannot be removed. Records are retained for audit purposes.',
+      'This employee has attendance, leave, timesheet or payroll history and cannot be removed. Records are retained for audit purposes.',
     );
+  }
+  if (managedProjects > 0) {
+    throw ApiError.conflict('This employee manages projects. Choose another project manager first.');
   }
 
   await prisma.employee.delete({ where: { id } });
