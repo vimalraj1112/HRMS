@@ -8,7 +8,7 @@ import { ApiError } from '../../utils/ApiError';
 import { hashToken, issueTokens, verifyRefreshToken } from '../../utils/jwt';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import type { AuthCompanySummary, AuthSession, AuthUserPayload } from './auth.types';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { sha256 } from '../../utils/secrets';
 import { companyBlockedMessage } from '../../middleware/auth.middleware';
 import { anySenderConfigured, isEmailEnabled, queueEmailToUser } from '../email/email.service';
@@ -203,6 +203,34 @@ export async function login(credentials: LoginBody, meta: RequestMeta): Promise<
   };
 }
 
+/**
+ * How long a rotated refresh token is still accepted. Two tabs (or a retried
+ * request whose response was lost) can send the same token moments apart;
+ * without this the second one looks like theft and signs the user out everywhere.
+ */
+export const REFRESH_ROTATION_GRACE_MS = 30_000;
+
+/**
+ * True when the token was revoked only because it was just rotated, and the
+ * session it was rotated into is still alive (not signed out since).
+ */
+async function isRecentlyRotated(
+  stored: { userId: string; expiresAt: Date; replacedAt: Date | null; replacedById: string | null },
+  userId: string,
+  now: Date,
+): Promise<boolean> {
+  if (stored.userId !== userId || stored.expiresAt < now) return false;
+  if (!stored.replacedAt || !stored.replacedById) return false;
+  if (now.getTime() - stored.replacedAt.getTime() > REFRESH_ROTATION_GRACE_MS) return false;
+
+  const successor = await prisma.refreshToken.findUnique({
+    where: { id: stored.replacedById },
+    select: { revokedAt: true, replacedAt: true },
+  });
+  // Signed out (or password changed) after the rotation: the successor was revoked without being replaced.
+  return Boolean(successor && (successor.revokedAt === null || successor.replacedAt !== null));
+}
+
 export async function rotateRefreshToken(
   refreshToken: string | undefined,
   meta: RequestMeta,
@@ -216,8 +244,9 @@ export async function rotateRefreshToken(
   const now = new Date();
 
   const isInvalid = !stored || stored.revokedAt !== null || stored.expiresAt < now || stored.userId !== payload.sub;
+  const inGrace = isInvalid && stored !== null && (await isRecentlyRotated(stored, payload.sub, now));
 
-  if (isInvalid) {
+  if (isInvalid && !inGrace) {
     if (stored) {
       await prisma.refreshToken.updateMany({
         where: { userId: payload.sub, revokedAt: null },
@@ -236,6 +265,7 @@ export async function rotateRefreshToken(
 
     throw ApiError.unauthorized('Your session has expired. Please sign in again.');
   }
+  if (!stored) throw ApiError.unauthorized('Your session has expired. Please sign in again.');
 
   const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: USER_SELECT });
 
@@ -245,11 +275,21 @@ export async function rotateRefreshToken(
   assertCompanyCanSignIn(user);
 
   const tokens = issueTokens(user);
+  const successorId = randomUUID();
 
   await prisma.$transaction([
-    prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: now } }),
+    // A token already rotated (grace window) keeps its original rotation record.
+    ...(inGrace
+      ? []
+      : [
+          prisma.refreshToken.update({
+            where: { id: stored.id },
+            data: { revokedAt: now, replacedAt: now, replacedById: successorId },
+          }),
+        ]),
     prisma.refreshToken.create({
       data: {
+        id: successorId,
         userId: user.id,
         tokenHash: hashToken(tokens.refreshToken),
         expiresAt: tokens.refreshTokenExpiresAt,
@@ -267,7 +307,7 @@ export async function rotateRefreshToken(
     entity: 'RefreshToken',
     entityId: stored.id,
     meta,
-    newValue: { outcome: 'rotated' },
+    newValue: { outcome: inGrace ? 'rotated_in_grace_window' : 'rotated' },
   });
 
   return {

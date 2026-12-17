@@ -2,7 +2,20 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '../../src/config/env';
+import { prisma } from '../../src/config/prisma';
+import { REFRESH_ROTATION_GRACE_MS } from '../../src/modules/auth/auth.service';
+import { hashToken } from '../../src/utils/jwt';
 import { ACCOUNTS, app, login, type LoginResult } from '../helpers/testApp';
+
+function refreshCookieOf(response: request.Response): string {
+  const cookie = (response.headers['set-cookie'] as unknown as string[]).find((value) => value.startsWith('slhrms_rt='));
+  if (!cookie) throw new Error('No refresh cookie in the response');
+  return cookie.split(';')[0] as string;
+}
+
+function cookieValue(cookie: string): string {
+  return decodeURIComponent(cookie.split(';')[0]?.split('=').slice(1).join('=') ?? '');
+}
 
 describe('POST /api/v1/auth/login', () => {
   it('signs in a valid user and returns tokens plus a refresh cookie', async () => {
@@ -137,19 +150,54 @@ describe('POST /api/v1/auth/refresh', () => {
     expect(rotated).not.toBe(session.refreshCookie);
   });
 
-  it('rejects reuse of a rotated refresh token', async () => {
+  it('accepts a rotated refresh token again within the grace window (two tabs refreshing at once)', async () => {
     const first = await login(ACCOUNTS.employee);
-    const rotated = await request(app)
-      .post('/api/v1/auth/refresh')
-      .set('Cookie', first.refreshCookie)
-      .expect(200);
+    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(200);
+    const rotatedCookie = refreshCookieOf(rotated);
 
-    const rotatedCookie = (rotated.headers['set-cookie'] as unknown as string[]).find((cookie) =>
-      cookie.startsWith('slhrms_rt='),
-    );
+    // The other tab still holds the old cookie and refreshes a moment later.
+    const second = await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(200);
+    expect(second.body.data.tokens.accessToken).toBeTruthy();
+
+    // Neither session was revoked by it.
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', rotatedCookie).expect(200);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', refreshCookieOf(second)).expect(200);
+  });
+
+  it('treats reuse after the grace window as theft and revokes every session', async () => {
+    const first = await login(ACCOUNTS.employee);
+    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(200);
+    const rotatedCookie = refreshCookieOf(rotated);
+
+    await prisma.refreshToken.update({
+      where: { tokenHash: hashToken(cookieValue(first.refreshCookie)) },
+      data: { replacedAt: new Date(Date.now() - REFRESH_ROTATION_GRACE_MS - 1_000) },
+    });
 
     await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(401);
-    await request(app).post('/api/v1/auth/refresh').set('Cookie', rotatedCookie as string).expect(401);
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', rotatedCookie).expect(401);
+  });
+
+  it('does not honour the grace window once the rotated session has signed out', async () => {
+    const first = await login(ACCOUNTS.employee);
+    const rotated = await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(200);
+
+    await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${rotated.body.data.tokens.accessToken as string}`)
+      .set('Cookie', refreshCookieOf(rotated))
+      .expect(200);
+
+    await request(app).post('/api/v1/auth/refresh').set('Cookie', first.refreshCookie).expect(401);
+  });
+
+  it('uses its own per-account rate limit, not the sign-in limit', async () => {
+    const session = await login(ACCOUNTS.hrManager);
+    const refresh = await request(app).post('/api/v1/auth/refresh').set('Cookie', session.refreshCookie).expect(200);
+    const signIn = await request(app).post('/api/v1/auth/login').send(ACCOUNTS.employee).expect(200);
+
+    expect(refresh.headers['ratelimit-policy']).toMatch(new RegExp(`^${env.REFRESH_RATE_LIMIT_MAX};`));
+    expect(signIn.headers['ratelimit-policy']).toMatch(new RegExp(`^${env.AUTH_RATE_LIMIT_MAX};`));
   });
 
   it('rejects an absent or malformed refresh cookie', async () => {

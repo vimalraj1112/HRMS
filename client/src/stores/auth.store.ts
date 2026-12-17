@@ -76,3 +76,14 @@ export const useAuthStore = create<AuthState>((set) => ({
 
 export const getAccessToken = (): string | null => useAuthStore.getState().accessToken;
 export const authStorageKey = STORAGE_KEY;
+
+/** The access token as last saved by any tab (another tab may have refreshed it). */
+export const readStoredAccessToken = (): string | null => readStorage()?.accessToken ?? null;
+
+// Keep every open tab on the same session: a refresh in one tab hands the new
+// token to the others, and signing out in one tab signs all of them out.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) useAuthStore.getState().hydrate();
+  });
+}

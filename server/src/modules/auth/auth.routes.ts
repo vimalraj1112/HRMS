@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticateAccount, systemContext } from '../../middleware/auth.middleware';
-import { authRateLimiter } from '../../middleware/rateLimit.middleware';
+import { authRateLimiter, refreshRateLimiter } from '../../middleware/rateLimit.middleware';
 import { validate } from '../../middleware/validate.middleware';
 import {
   changePasswordController,
@@ -22,7 +22,7 @@ export const authRouter = Router();
 authRouter.use(systemContext);
 
 authRouter.post('/login', authRateLimiter, validate({ body: loginSchema }), loginController);
-authRouter.post('/refresh', authRateLimiter, refreshController);
+authRouter.post('/refresh', refreshRateLimiter, refreshController);
 authRouter.post('/logout', authenticateAccount, logoutController);
 authRouter.post('/logout-all', authenticateAccount, logoutAllController);
 authRouter.get('/me', authenticateAccount, meController);
