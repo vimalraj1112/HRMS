@@ -15,7 +15,7 @@ Port 2100 is free on the current VPS. The ports already taken there are 2000, 30
 
 1. **Jenkins can run Docker.** On the VPS, add the `jenkins` user to the `docker` group, then restart Jenkins. Check that `docker compose version` works as that user.
 2. **Create the settings file.** Copy `.env.production.example`, fill it in, and generate each secret with `openssl rand -base64 48`.
-   - `APP_PUBLIC_URL`: the address people will open, for example `http://<server-ip>:2100` or `https://hrms.yourdomain.com`.
+   - `APP_PUBLIC_URL`: the address people will open, for example `http://<server-ip>:2100` or `https://hrms.yourdomain.com`. Write it exactly as people type it: the sign-in cookie is marked Secure only when this starts with `https://`. Over plain http, sign-in works but passwords and sessions travel unencrypted, so use a domain with HTTPS (below) for real use.
    - `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`: **your Super Admin Gmail address and a strong password.** This is the company's Super Admin. There is no demo data.
    - `BOOTSTRAP_PLATFORM_ADMIN_EMAIL` / `BOOTSTRAP_PLATFORM_ADMIN_PASSWORD`: the Platform Admin, who approves companies that sign up. Use a different email. Leave both empty to skip.
    - `BOOTSTRAP_COMPANY_NAME`: the first company's name on a fresh install (an existing install keeps its saved name).

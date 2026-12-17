@@ -1,5 +1,5 @@
 import type { CookieOptions, Request, Response } from 'express';
-import { isProduction } from '../../config/env';
+import { secureCookies } from '../../config/env';
 import { getRequestMeta } from '../../services/audit.service';
 import { sendSuccess } from '../../utils/apiResponse';
 import { REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH, type AuthSession } from './auth.types';
@@ -9,7 +9,7 @@ import type { ChangePasswordBody, ForgotPasswordBody, LoginBody, ResetPasswordBo
 function cookieOptions(expiresAt: Date): CookieOptions {
   return {
     httpOnly: true,
-    secure: isProduction,
+    secure: secureCookies,
     sameSite: 'lax',
     path: REFRESH_COOKIE_PATH,
     expires: expiresAt,

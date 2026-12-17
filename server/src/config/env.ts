@@ -131,6 +131,13 @@ export const isProduction = env.NODE_ENV === 'production';
 export const isDevelopment = env.NODE_ENV === 'development';
 export const isTest = env.NODE_ENV === 'test';
 
+/**
+ * Browsers drop Secure cookies on plain-http sites, which would end every session when
+ * the access token expires. Mark the refresh cookie Secure only when the app is served
+ * over https (always the case behind a TLS proxy; not on an http://<ip>:port install).
+ */
+export const secureCookies = isProduction && new URL(env.APP_PUBLIC_URL).protocol === 'https:';
+
 export const corsOrigins: string[] =
   env.CORS_ORIGINS.length > 0 ? env.CORS_ORIGINS : isProduction ? [] : ['http://localhost:5173'];
 

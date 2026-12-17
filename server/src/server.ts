@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import { createApp } from './app';
 import { disconnectCache } from './config/cache';
-import { env, isProduction } from './config/env';
+import { env, isProduction, secureCookies } from './config/env';
 import { logger } from './config/logger';
 import { connectDatabase, disconnectDatabase } from './config/prisma';
 import { resumePendingEmails } from './modules/email/email.service';
@@ -19,6 +19,13 @@ async function bootstrap(): Promise<void> {
       `${env.APP_NAME} API listening on port ${env.PORT}`,
     );
   });
+
+  if (isProduction && !secureCookies) {
+    logger.warn(
+      { appPublicUrl: env.APP_PUBLIC_URL },
+      'APP_PUBLIC_URL is not https: sign-in cookies are sent unencrypted. Put the app behind HTTPS for real use.',
+    );
+  }
 
   // Emails queued before a restart are picked up again.
   void resumePendingEmails();
