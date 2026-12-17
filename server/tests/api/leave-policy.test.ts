@@ -94,11 +94,19 @@ describe('leave policies', () => {
     const earned = (await balances(joiner)).find((row) => row.leaveType.code === 'EL');
     let start = addUtcDays(today, 7);
     while (start.getUTCDay() !== 1) start = addUtcDays(start, 1);
-    // Two working weeks is far more than a new joiner will have earned by then.
+    let end = addUtcDays(start, 11);
+    // A leave cannot cross the year end: late in December, take the rest of the
+    // year instead (Earned Leave needs only 3 days' notice).
+    if (end.getUTCFullYear() !== start.getUTCFullYear() || start.getUTCFullYear() !== year) {
+      start = addUtcDays(today, 3);
+      while ([0, 6].includes(start.getUTCDay())) start = addUtcDays(start, 1);
+      end = new Date(Date.UTC(start.getUTCFullYear(), 11, 31));
+    }
+    // Two working weeks, or the rest of the year, is far more than a new joiner will have earned by then.
     const res = await request(app)
       .post('/api/v1/leaves')
       .set(bearer(joiner))
-      .send({ leaveTypeId: earned?.leaveType.id, startDate: toDateInputValue(start), endDate: toDateInputValue(addUtcDays(start, 11)), reason: 'Long holiday plan' })
+      .send({ leaveTypeId: earned?.leaveType.id, startDate: toDateInputValue(start), endDate: toDateInputValue(end), reason: 'Long holiday plan' })
       .expect(422);
     expect(res.body.message).toMatch(/earned monthly/);
   });
