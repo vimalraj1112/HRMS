@@ -14,7 +14,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { formatDateTime, fullName } from '@/lib/utils';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { createUser, listUsers, resetUserPassword, updateUserRole, updateUserStatus } from '@/services/user.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { Role } from '@/types/api';
@@ -386,7 +386,7 @@ function CreateUserDialog({
 
   const employees = useQuery({
     queryKey: ['employees', 'user-link-options'],
-    queryFn: () => listEmployees({ page: 1, limit: 100, status: 'ACTIVE', sortBy: 'firstName', sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ status: 'ACTIVE', sortBy: 'firstName', sortOrder: 'asc' }),
   });
 
   const employeeOptions = (employees.data?.items ?? [])

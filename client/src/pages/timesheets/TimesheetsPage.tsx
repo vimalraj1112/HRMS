@@ -8,7 +8,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { can } from '@/lib/permissions';
 import { formatDate, fullName } from '@/lib/utils';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { listWeeklyTimesheets } from '@/services/timesheet.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type {
@@ -107,7 +107,7 @@ export function TimesheetsPage({ mode }: { mode: 'my' | 'all' }) {
   const employees = useQuery({
     queryKey: ['employees', 'timesheet-picker'],
     enabled: canPickEmployee,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const employeeOptions = useMemo(

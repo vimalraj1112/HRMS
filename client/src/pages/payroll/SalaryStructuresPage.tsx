@@ -15,7 +15,7 @@ import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   createSalaryStructure,
   deleteSalaryStructure,
@@ -91,7 +91,7 @@ export function SalaryStructuresPage() {
 
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
-    queryFn: () => listEmployees({ limit: 200, sortBy: 'employeeCode', sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortBy: 'employeeCode', sortOrder: 'asc' }),
     enabled: canManage,
   });
 

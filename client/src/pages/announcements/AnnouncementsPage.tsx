@@ -14,7 +14,7 @@ import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { formatDate, formatDateTime, fullName } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { listDepartments, listDesignations } from '@/services/organization.service';
 import {
   createAnnouncement,
@@ -320,7 +320,7 @@ function AnnouncementDialog({
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
     enabled: audience === 'EMPLOYEE',
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const targetMissing =

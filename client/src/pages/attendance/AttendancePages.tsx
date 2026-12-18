@@ -23,7 +23,7 @@ import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { formatDate, fullName } from '@/lib/utils';
 import { correctAttendance, listAttendance, markAttendance, type AttendanceScope } from '@/services/attendance.service';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { useAuthStore } from '@/stores/auth.store';
 import {
   ATTENDANCE_STATUSES,
@@ -137,7 +137,7 @@ export function AttendanceRegisterPage({ scope }: { scope: AttendanceScope }) {
   const employees = useQuery({
     queryKey: ['employees', 'attendance-picker'],
     enabled: canRecordForOthers,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const employeeOptions = useMemo(

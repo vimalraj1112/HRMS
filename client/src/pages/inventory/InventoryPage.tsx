@@ -25,7 +25,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { formatCurrency, formatDate, fullName } from '@/lib/utils';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   assignAsset,
   createAsset,
@@ -167,7 +167,7 @@ export function InventoryPage() {
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
     enabled: canReadAny,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const employeeOptions = useMemo(

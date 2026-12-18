@@ -22,7 +22,7 @@ import {
   startOnboarding,
   updateChecklistTask,
 } from '@/services/checklist.service';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { OWNER_LABELS, type ChecklistKind, type ChecklistOwner, type ChecklistSummary, type ChecklistTemplate, type MyChecklistTask } from '@/types/checklist';
 
@@ -240,7 +240,7 @@ function ChecklistCard({ checklist }: { checklist: ChecklistSummary }) {
 /* ─────────────────────────── Dialogs ─────────────────────────── */
 
 function useEmployeeOptions() {
-  const employees = useQuery({ queryKey: ['employees', 'checklist-picker'], queryFn: () => listEmployees({ limit: 200, sortBy: 'employeeCode', sortOrder: 'asc' }) });
+  const employees = useQuery({ queryKey: ['employees', 'checklist-picker'], queryFn: () => listAllEmployees({ sortBy: 'employeeCode', sortOrder: 'asc' }) });
   return (employees.data?.items ?? [])
     .filter((employee) => employee.status !== 'TERMINATED' && employee.status !== 'RESIGNED')
     .map((employee) => ({ value: employee.id, label: `${employee.employeeCode} · ${employee.firstName} ${employee.lastName}` }));

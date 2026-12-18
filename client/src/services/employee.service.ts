@@ -20,6 +20,23 @@ export async function listEmployees(query: EmployeeListQuery = {}): Promise<Page
   return { items: response.data.data, meta: response.data.meta as ApiMeta };
 }
 
+/** The server caps a page at 100 rows. */
+const MAX_PAGE_SIZE = 100;
+
+/**
+ * Every employee matching the query, fetched 100 at a time. For pickers that
+ * must list the whole company; the API rejects a single page above 100.
+ */
+export async function listAllEmployees(query: Omit<EmployeeListQuery, 'page' | 'limit'> = {}): Promise<Page<EmployeeSummary>> {
+  const first = await listEmployees({ ...query, page: 1, limit: MAX_PAGE_SIZE });
+  const items = [...first.items];
+  for (let page = 2; page <= first.meta.totalPages; page += 1) {
+    const next = await listEmployees({ ...query, page, limit: MAX_PAGE_SIZE });
+    items.push(...next.items);
+  }
+  return { items, meta: { ...first.meta, page: 1, limit: items.length, totalPages: 1, hasNext: false, hasPrev: false } };
+}
+
 export async function getEmployee(id: string): Promise<EmployeeDetail> {
   const response = await api.get<ApiSuccess<EmployeeDetail>>(`/employees/${id}`);
   return response.data.data;

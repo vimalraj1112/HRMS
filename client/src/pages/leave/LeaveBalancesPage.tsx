@@ -11,7 +11,7 @@ import { Input, Select, Textarea } from '@/components/ui/Input';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { toMessage } from '@/lib/api';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   adjustLeaveBalance,
   employeeLeaveBalances,
@@ -42,7 +42,7 @@ export function LeaveBalancesPage() {
 
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
-    queryFn: () => listEmployees({ limit: 200, sortBy: 'employeeCode', sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortBy: 'employeeCode', sortOrder: 'asc' }),
   });
 
   const employeeId = selectedEmployeeId || employees.data?.items[0]?.id || '';

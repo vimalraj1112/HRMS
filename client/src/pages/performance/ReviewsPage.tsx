@@ -14,7 +14,7 @@ import { toMessage } from '@/lib/api';
 import { can } from '@/lib/permissions';
 import { formatDate, fullName } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   acknowledgeReview,
   createReview,
@@ -68,7 +68,7 @@ export function ReviewsPage() {
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
     enabled: canManage,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const invalidate = () => {

@@ -13,7 +13,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { toMessage } from '@/lib/api';
 import { formatDateTime, fullName } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   createInterview,
   listCandidates,
@@ -93,7 +93,7 @@ export function InterviewsPage() {
   const employees = useQuery({
     queryKey: ['recruitment', 'employees', 'picker'],
     enabled: scheduling !== null,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const createMutation = useMutation({

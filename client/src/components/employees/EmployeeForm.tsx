@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { listDepartments, listDesignations } from '@/services/organization.service';
 import {
   EMPLOYEE_STATUSES,
@@ -216,7 +216,7 @@ function FullEmployeeForm({ mode, defaultValues, isSubmitting, formError, onSubm
 
   const managers = useQuery({
     queryKey: ['employees', 'manager-options'],
-    queryFn: () => listEmployees({ limit: 100, sortBy: 'employeeCode', sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortBy: 'employeeCode', sortOrder: 'asc' }),
     staleTime: 5 * 60_000,
   });
 

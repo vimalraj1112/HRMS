@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { CardSkeleton, ErrorState } from '@/components/ui/States';
 import { toMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import type { EmployeeSummary } from '@/types/hr';
 
 interface Node {
@@ -80,7 +80,7 @@ function Branch({ node, query, depth }: { node: Node; query: string; depth: numb
 
 export function OrgChartPage() {
   const [search, setSearch] = useState('');
-  const employees = useQuery({ queryKey: ['employees', 'org-chart'], queryFn: () => listEmployees({ limit: 100, sortBy: 'employeeCode', sortOrder: 'asc' }) });
+  const employees = useQuery({ queryKey: ['employees', 'org-chart'], queryFn: () => listAllEmployees({ sortBy: 'employeeCode', sortOrder: 'asc' }) });
   const tree = useMemo(
     () => buildTree((employees.data?.items ?? []).filter((employee) => employee.status !== 'TERMINATED' && employee.status !== 'RESIGNED')),
     [employees.data],

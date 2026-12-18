@@ -21,7 +21,7 @@ import {
   uploadDocument,
   verifyDocument,
 } from '@/services/document.service';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import {
   DOCUMENT_TYPES,
   type DocumentType,
@@ -76,7 +76,7 @@ export function DocumentsPage() {
   const employees = useQuery({
     queryKey: ['employees', 'picker'],
     enabled: canReadAny,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const uploadMutation = useMutation({

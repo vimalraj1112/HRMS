@@ -13,7 +13,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { toMessage } from '@/lib/api';
 import { formatCurrency, fullName } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
-import { listEmployees } from '@/services/employee.service';
+import { listAllEmployees } from '@/services/employee.service';
 import { listDepartments, listDesignations } from '@/services/organization.service';
 import { createJob, deleteJob, listJobs, updateJob } from '@/services/recruitment.service';
 import {
@@ -79,7 +79,7 @@ export function JobsPage() {
   const employees = useQuery({
     queryKey: ['recruitment', 'employees'],
     enabled: creating || editing !== null,
-    queryFn: () => listEmployees({ limit: 100, sortOrder: 'asc' }),
+    queryFn: () => listAllEmployees({ sortOrder: 'asc' }),
   });
 
   const createMutation = useMutation({
