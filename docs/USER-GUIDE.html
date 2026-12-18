@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SuperLink HRMS: User guide</title>
+<style>
+  :root {
+    --bg: #f8fafc; --panel: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --accent: #4f46e5; --accent-soft: #eef2ff; --code: #f1f5f9; --note: #fffbeb; --note-line: #f59e0b;
+    --sidebar: 300px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1120; --panel: #111827; --text: #e5e7eb; --muted: #94a3b8; --line: #1f2937;
+      --accent: #818cf8; --accent-soft: #1e1b4b; --code: #1f2937; --note: #2a2110; --note-line: #d97706; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; font: 15px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+  header.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 20px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  header.top .brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+  header.top .brand span { color: var(--accent); }
+  header.top .open-app { margin-left: auto; padding: 7px 14px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  #menu-btn { display: none; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 16px; }
+  .layout { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+  aside { position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; padding: 16px 12px 40px; border-right: 1px solid var(--line); background: var(--panel); }
+  aside input { width: 100%; padding: 8px 10px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+  aside ul { list-style: none; margin: 0; padding: 0; }
+  aside li.l2 > a { display: block; padding: 5px 10px; border-radius: 6px; font-weight: 600; font-size: 14px; color: var(--text); text-decoration: none; }
+  aside li.l3 > a { display: block; padding: 3px 10px 3px 22px; border-radius: 6px; font-size: 13.5px; color: var(--muted); text-decoration: none; }
+  aside a:hover { background: var(--accent-soft); color: var(--accent); }
+  aside a.active { background: var(--accent-soft); color: var(--accent); }
+  aside .empty { color: var(--muted); font-size: 13px; padding: 6px 10px; display: none; }
+  main { padding: 28px clamp(20px, 4vw, 56px) 80px; max-width: 980px; }
+  h1.title { font-size: 30px; margin: 0 0 6px; }
+  .subtitle { color: var(--muted); margin: 0 0 18px; }
+  h2 { font-size: 23px; margin: 8px 0 12px; padding-top: 6px; }
+  h3 { font-size: 18px; margin: 26px 0 8px; }
+  h2 .anchor, h3 .anchor, h4 .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; }
+  h2:hover .anchor, h3:hover .anchor, h4:hover .anchor { opacity: 1; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0 24px; }
+  a { color: var(--accent); }
+  a.ext::after { content: " ↗"; font-size: 0.8em; }
+  code { font: 13px/1.4 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--code); padding: 2px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+  pre code { padding: 0; background: none; }
+  .note { background: var(--note); border-left: 4px solid var(--note-line); padding: 10px 14px; border-radius: 6px; margin: 14px 0; }
+  .table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--panel); }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--accent-soft); }
+  li { margin: 3px 0; }
+  .back-wrap { margin-top: 20px; }
+  a.back { font-size: 13px; text-decoration: none; color: var(--muted); }
+  a.back:hover { color: var(--accent); }
+  #to-top { position: fixed; right: 20px; bottom: 20px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font-size: 18px; cursor: pointer; display: none; box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); }
+  @media (max-width: 900px) {
+    #menu-btn { display: inline-block; }
+    .layout { grid-template-columns: 1fr; }
+    aside { position: fixed; left: 0; top: 60px; width: min(320px, 86vw); z-index: 15; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 10px 30px rgb(0 0 0 / 0.2); }
+    body.nav-open aside { transform: none; }
+  }
+  @media print {
+    header.top, aside, #to-top, .anchor, .back-wrap { display: none !important; }
+    .layout { display: block; } main { max-width: none; padding: 0; }
+    a.ext::after { content: ""; }
+  }
+</style>
+</head>
+<body id="top">
+<header class="top">
+  <button id="menu-btn" aria-label="Show sections">☰</button>
+  <div class="brand">SuperLink HRMS <span>User guide</span></div>
+  <a class="open-app" href="http://72.61.236.52:2100" target="_blank" rel="noopener">Open the app ↗</a>
+</header>
+<div class="layout">
+  <aside>
+    <input id="filter" type="search" placeholder="Filter sections…" aria-label="Filter sections">
+    <ul id="nav"><li class="l2"><a href="#before-you-start">Before you start</a><ul></ul></li><li class="l2"><a href="#signing-in-and-your-account">Signing in and your account</a><ul><li class="l3"><a href="#sign-in">Sign in</a></li><li class="l3"><a href="#forgot-or-change-your-password">Forgot or change your password</a></li><li class="l3"><a href="#register-a-new-company">Register a new company</a></li><li class="l3"><a href="#accept-an-invitation">Accept an invitation</a></li></ul></li><li class="l2"><a href="#finding-your-way-around">Finding your way around</a><ul><li class="l3"><a href="#roles-and-what-each-one-sees">Roles and what each one sees</a></li><li class="l3"><a href="#dashboard-overview">Dashboard (Overview)</a></li><li class="l3"><a href="#search-notifications-and-the-account-menu">Search, notifications and the account menu</a></li></ul></li><li class="l2"><a href="#my-profile">My profile</a><ul></ul></li><li class="l2"><a href="#attendance-and-timesheets">Attendance and timesheets</a><ul><li class="l3"><a href="#clock-in-and-out">Clock in and out</a></li><li class="l3"><a href="#request-an-attendance-correction">Request an attendance correction</a></li><li class="l3"><a href="#my-timesheet">My timesheet</a></li><li class="l3"><a href="#project-timesheet">Project timesheet</a></li><li class="l3"><a href="#team-and-all-attendance">Team and all attendance</a></li><li class="l3"><a href="#approve-corrections">Approve corrections</a></li><li class="l3"><a href="#all-timesheets">All timesheets</a></li><li class="l3"><a href="#shifts">Shifts</a></li></ul></li><li class="l2"><a href="#leave-and-holidays">Leave and holidays</a><ul><li class="l3"><a href="#apply-for-leave">Apply for leave</a></li><li class="l3"><a href="#approve-leave-requests">Approve leave requests</a></li><li class="l3"><a href="#leave-balances-and-year-end-rollover">Leave balances and year-end rollover</a></li><li class="l3"><a href="#leave-types">Leave types</a></li><li class="l3"><a href="#holidays">Holidays</a></li></ul></li><li class="l2"><a href="#payroll">Payroll</a><ul><li class="l3"><a href="#my-payslips">My payslips</a></li><li class="l3"><a href="#salary-structures">Salary structures</a></li><li class="l3"><a href="#payroll-runs">Payroll runs</a></li><li class="l3"><a href="#payroll-exports">Payroll exports</a></li></ul></li><li class="l2"><a href="#employees">Employees</a><ul><li class="l3"><a href="#employee-directory">Employee directory</a></li><li class="l3"><a href="#add-an-employee">Add an employee</a></li><li class="l3"><a href="#org-chart">Org chart</a></li><li class="l3"><a href="#departments-and-designations">Departments and designations</a></li><li class="l3"><a href="#projects">Projects</a></li></ul></li><li class="l2"><a href="#recruitment">Recruitment</a><ul></ul></li><li class="l2"><a href="#performance">Performance</a><ul></ul></li><li class="l2"><a href="#onboarding-and-exit-checklists">Onboarding and exit checklists</a><ul></ul></li><li class="l2"><a href="#documents">Documents</a><ul></ul></li><li class="l2"><a href="#assets">Assets</a><ul></ul></li><li class="l2"><a href="#announcements">Announcements</a><ul></ul></li><li class="l2"><a href="#administration">Administration</a><ul><li class="l3"><a href="#reports">Reports</a></li><li class="l3"><a href="#import-data">Import data</a></li><li class="l3"><a href="#users-and-roles">Users and roles</a></li><li class="l3"><a href="#invitations">Invitations</a></li><li class="l3"><a href="#audit-logs">Audit logs</a></li><li class="l3"><a href="#company-profile">Company profile</a></li><li class="l3"><a href="#settings-and-email-delivery">Settings and email delivery</a></li><li class="l3"><a href="#help-center">Help center</a></li></ul></li><li class="l2"><a href="#platform-console">Platform console</a><ul></ul></li><li class="l2"><a href="#common-workflows">Common workflows</a><ul><li class="l3"><a href="#leave-request-to-approval">Leave request to approval</a></li><li class="l3"><a href="#month-end-payroll">Month-end payroll</a></li><li class="l3"><a href="#hiring-a-new-team-member">Hiring a new team member</a></li><li class="l3"><a href="#onboarding-an-employee">Onboarding an employee</a></li><li class="l3"><a href="#performance-review-cycle">Performance review cycle</a></li></ul></li><li class="l2"><a href="#page-index">Page index</a><ul></ul></li></ul>
+    <div class="empty" id="empty">No matching section.</div>
+  </aside>
+  <main>
+    <h1 class="title">SuperLink HRMS: User guide</h1>
+    <p>This guide explains how to use SuperLink HRMS at <strong><a href="http://72.61.236.52:2100" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100</a></strong>. Every "Open" link goes to that page in the app. Sign in first, or the app will send you to the sign-in page.</p>
+<hr>
+<h2 id="before-you-start">Before you start<a class="anchor" href="#before-you-start" aria-label="Link to this section">#</a></h2>
+<ol><li>Open <strong><a href="http://72.61.236.52:2100" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100</a></strong> in your browser.</li><li>Sign in with the email and password your administrator gave you. If you received an invitation email, follow its link to set your password first (see <a href="#accept-an-invitation">Accept an invitation</a>).</li><li>If you were given a one-time password, the app asks you to choose your own before you continue.</li></ol>
+<div class="note">The site uses plain <code>http</code>, not <code>https</code>. Don't reuse a password you use anywhere else.</div>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="signing-in-and-your-account">Signing in and your account<a class="anchor" href="#signing-in-and-your-account" aria-label="Link to this section">#</a></h2>
+<h3 id="sign-in">Sign in<a class="anchor" href="#sign-in" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/login" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/login</a></p>
+<p>Enter your work email and password. After several wrong attempts in a row, the account is locked for about 15 minutes. The sign-in page never says whether the email or the password was wrong.</p>
+<p>If an administrator created your account or reset your password, you get a one-time password. You must choose your own password before you can use anything else.</p>
+<h3 id="forgot-or-change-your-password">Forgot or change your password<a class="anchor" href="#forgot-or-change-your-password" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Forgot password:</strong> <a href="http://72.61.236.52:2100/forgot-password" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/forgot-password</a>. Enter your email and open the link you receive. It works once and expires after 30 minutes. If email delivery is not set up, ask an HR Admin or Super Admin to reset your password from <a href="#users-and-roles">Users and roles</a>.</li><li><strong>Change password:</strong> <a href="http://72.61.236.52:2100/change-password" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/change-password</a>. You can also reach it from the account menu (your initials, top right). Changing your password signs you out of every session, including the current one.</li></ul>
+<h3 id="register-a-new-company">Register a new company<a class="anchor" href="#register-a-new-company" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/register" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/register</a></p>
+<ol><li>Fill in <strong>Company details</strong>: the name your employees will see and that is printed on payslips.</li><li>Create <strong>Your administrator account</strong>. You become the company's Super Admin.</li><li>Confirm your email from the link sent to you. The link opens <code>/register/verify</code>.</li><li>A platform administrator approves the company in the <a href="#platform-console">Platform console</a>. After that, you can sign in.</li></ol>
+<h3 id="accept-an-invitation">Accept an invitation<a class="anchor" href="#accept-an-invitation" aria-label="Link to this section">#</a></h3>
+<p>If someone invited you, open the link in your invitation. It goes to <code>http://72.61.236.52:2100/accept-invite?...</code>. Choose a password to activate your account. Invitations are sent from <a href="#invitations">Invitations</a>.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="finding-your-way-around">Finding your way around<a class="anchor" href="#finding-your-way-around" aria-label="Link to this section">#</a></h2>
+<h3 id="roles-and-what-each-one-sees">Roles and what each one sees<a class="anchor" href="#roles-and-what-each-one-sees" aria-label="Link to this section">#</a></h3>
+<p>The menu is built from your role. The server checks permissions on every request, so typing a URL never shows data your role is not allowed to see. If you try, you get the <strong>Forbidden</strong> page.</p>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Main areas</th></tr></thead><tbody><tr><td><strong>Employee</strong></td><td>Self-service: attendance, timesheets, leave, payslips, profile, goals, documents, assets, announcements, help</td></tr><tr><td><strong>Manager</strong></td><td>Everything an employee has, plus their team: team attendance, corrections, leave approvals, reviews, org chart, projects, shifts</td></tr><tr><td><strong>HR Manager</strong></td><td>Organisation-wide HR: all attendance, leave balances and types, departments, designations, reports, users</td></tr><tr><td><strong>HR Admin</strong></td><td>Everything an HR Manager has, plus Settings, Company profile, Offers, Import data and adding employees</td></tr><tr><td><strong>Finance</strong></td><td>Payroll runs, salary structures, timesheets, projects, inventory, reports, import data</td></tr><tr><td><strong>Recruiter</strong></td><td>Jobs, candidates, interviews, offers, adding employees, import data</td></tr><tr><td><strong>Super Admin</strong></td><td>Everything in the company, including Audit logs</td></tr></tbody></table></div>
+<p>The full page-by-role list is in the <a href="#page-index">Page index</a>.</p>
+<h3 id="dashboard-overview">Dashboard (Overview)<a class="anchor" href="#dashboard-overview" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/dashboard" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/dashboard</a></p>
+<p>The dashboard depends on your role:</p>
+<ul><li><strong>Employees</strong> see their own attendance, a <strong>Clock in / Clock out</strong> button, leave, documents and their latest payslip.</li><li><strong>Managers and HR</strong> also see team and organisation figures, plus a <strong>Needs attention</strong> list: leave waiting for approval, and documents waiting for verification or expiring soon.</li><li><strong>Finance and Recruiters</strong> see payroll and recruitment summaries, where their role allows it.</li></ul>
+<h3 id="search-notifications-and-the-account-menu">Search, notifications and the account menu<a class="anchor" href="#search-notifications-and-the-account-menu" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Search:</strong> press <strong>Ctrl + K</strong> (or <strong>⌘ + K</strong> on Mac), or click the search box at the top. Type part of a page name, for example <code>pay</code> or <code>leave</code>, and press Enter. Search also finds Help center questions.</li><li><strong>Notifications (bell icon):</strong> leave decisions, attendance corrections, document verification, payslips ready, and, for managers, leave applications from the team.</li><li><strong>Account menu (your initials, top right):</strong> Change password, Sign out, and Sign out of all devices.</li><li><strong>Sidebar groups</strong> collapse when you click their heading. The browser remembers your choice.</li></ul>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="my-profile">My profile<a class="anchor" href="#my-profile" aria-label="Link to this section">#</a></h2>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/profile" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/profile</a></p>
+<p>You can edit your own contact details: phone, address, city, state, postal code, emergency contacts and profile photo.</p>
+<p>HR maintains your employment details: department, designation, manager, salary, statutory IDs and bank details. Ask HR to change any of these.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="attendance-and-timesheets">Attendance and timesheets<a class="anchor" href="#attendance-and-timesheets" aria-label="Link to this section">#</a></h2>
+<h3 id="clock-in-and-out">Clock in and out<a class="anchor" href="#clock-in-and-out" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/attendance/my" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/attendance/my</a></p>
+<ol><li>Press <strong>Clock in</strong> when you start work. You can also choose where you are working from: Office, Home or Client site.</li><li>Press <strong>Clock out</strong> when you finish. The app works out your hours worked.</li></ol>
+<p><strong>Rules:</strong></p>
+<ul><li>The time comes from the server, not your device.</li><li>Your <strong>shift</strong> sets the rules:<ul><li>Clocking in after the shift start plus the grace period marks the day <strong>Late</strong>.</li><li>Clocking out before the half-day threshold marks it <strong>Half day</strong>. The app asks you to confirm first.</li><li>Time past your shift hours counts as <strong>overtime</strong>.</li></ul></li><li>On a night shift, for example 22:00 to 07:00, clock in in the evening and clock out the next morning.</li><li>You can clock in once per day. The clock is turned off when you are on approved leave or HR has already recorded the day.</li><li>The clock card shows your shift and weekly offs.</li></ul>
+<h3 id="request-an-attendance-correction">Request an attendance correction<a class="anchor" href="#request-an-attendance-correction" aria-label="Link to this section">#</a></h3>
+<p>On <a href="http://72.61.236.52:2100/attendance/my" class="ext" target="_blank" rel="noopener">My attendance</a>, choose <strong>Request correction</strong>, or <strong>Fix</strong> on a specific day.</p>
+<ol><li>Enter the correct check-in time, check-out time, or both.</li><li>Explain what happened.</li></ol>
+<p>You can correct the last 30 days. Your manager approves the request, and HR can too. You can cancel a request while it is still waiting.</p>
+<h3 id="my-timesheet">My timesheet<a class="anchor" href="#my-timesheet" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/timesheets/my" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/timesheets/my</a></p>
+<p>Your weekly timesheet runs Monday to Sunday and is built from your attendance, so there is nothing to fill in.</p>
+<ul><li>Approved leave and holidays are added automatically.</li><li>Days with no attendance show as unmarked.</li><li>Work on a weekly off counts as overtime.</li></ul>
+<h3 id="project-timesheet">Project timesheet<a class="anchor" href="#project-timesheet" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/timesheets/projects" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/timesheets/projects</a></p>
+<ol><li>Add a line for each project you worked on.</li><li>Choose <strong>Billable</strong>, <strong>Non-billable</strong> or <strong>Exceptional</strong>. Exceptional time needs a reason.</li><li>Enter hours under each day. Both <code>7.5</code> and <code>7:30</code> work.</li><li>Press <strong>Save draft</strong> as you go, then <strong>Submit for approval</strong> at the end of the week.</li></ol>
+<p>Each project's lines go to that project's manager. Submitted lines are locked. If a manager rejects a line, fix it and submit it again. Only projects you are a member of are listed. Ask HR to add you to a project.</p>
+<p><strong>Approving project time (project managers and HR):</strong> open the <strong>Approvals</strong> tab at <a href="http://72.61.236.52:2100/timesheets/projects?tab=approvals" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/timesheets/projects?tab=approvals</a>. You can approve or reject entries one at a time or several at once. A rejection needs a reason.</p>
+<h3 id="team-and-all-attendance">Team and all attendance<a class="anchor" href="#team-and-all-attendance" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Team attendance</strong> (Managers, HR): <a href="http://72.61.236.52:2100/attendance/team" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/attendance/team</a>. Shows your direct reports.</li><li><strong>All attendance</strong> (HR): <a href="http://72.61.236.52:2100/attendance" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/attendance</a>. Shows every employee. You can filter by employee, date range and status, and correct any day directly.</li></ul>
+<h3 id="approve-corrections">Approve corrections<a class="anchor" href="#approve-corrections" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/attendance/requests" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/attendance/requests</a> (Managers, HR)</p>
+<p>Approve or decline correction requests. When you approve one, Late, Half day, overtime and comp-off for that day are worked out again from the employee's shift.</p>
+<h3 id="all-timesheets">All timesheets<a class="anchor" href="#all-timesheets" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/timesheets" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/timesheets</a> (Managers, HR, Finance)</p>
+<p>View and print weekly timesheets for the people you are responsible for.</p>
+<h3 id="shifts">Shifts<a class="anchor" href="#shifts" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/shifts" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/shifts</a> (Managers, HR)</p>
+<ol><li>Choose <strong>New shift</strong>. Set the start time, end time, break, grace period, half-day threshold and weekly offs. If the end time is earlier than the start time, it becomes a night shift.</li><li>In the <strong>Roster</strong>, tick the people to move, choose the shift and pick the date it starts.</li><li>Use <strong>Make default</strong> to choose the shift for everyone without an assignment.</li></ol>
+<p>A shift that has been used cannot be deleted. You can only deactivate it.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="leave-and-holidays">Leave and holidays<a class="anchor" href="#leave-and-holidays" aria-label="Link to this section">#</a></h2>
+<h3 id="apply-for-leave">Apply for leave<a class="anchor" href="#apply-for-leave" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/leaves/my" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/leaves/my</a></p>
+<ol><li>Choose <strong>Apply for leave</strong>.</li><li>Pick the leave type, start date and end date, and add a reason.</li><li>Submit. Your manager is notified.</li></ol>
+<p><strong>Rules:</strong></p>
+<ul><li>The leave must start in the future and stay within one calendar year.</li><li>It must meet the leave type's minimum notice.</li><li>It must not overlap another request.</li><li>Weekends and holidays are not counted as leave days.</li><li>The requested days are reserved as <strong>pending</strong> in your balance until the request is decided.</li></ul>
+<p>You can cancel a request from the same page.</p>
+<p><strong>Your balance:</strong> Available = earned + carried forward − used − pending.</p>
+<p><strong>Comp-off:</strong> working on a holiday or a weekly off adds compensatory off automatically.</p>
+<h3 id="approve-leave-requests">Approve leave requests<a class="anchor" href="#approve-leave-requests" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/leaves/requests" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/leaves/requests</a> (Managers, HR)</p>
+<p>Approval has two stages: first the reporting manager, then HR. HR can override the manager stage. Nobody can approve their own request. When HR gives final approval, the days move to <strong>used</strong> and attendance is marked <strong>On leave</strong>.</p>
+<h3 id="leave-balances-and-year-end-rollover">Leave balances and year-end rollover<a class="anchor" href="#leave-balances-and-year-end-rollover" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/leaves/balances" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/leaves/balances</a> (HR)</p>
+<ul><li>Grant or correct an individual employee's balance.</li><li>Run the <strong>year-end rollover</strong>. It carries forward unused days up to each leave type's limit and sends encashable days to the next payroll run. Running it twice is safe; nothing is carried or paid twice.</li></ul>
+<h3 id="leave-types">Leave types<a class="anchor" href="#leave-types" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/leaves/types" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/leaves/types</a> (HR)</p>
+<p>For each leave type, set the yearly quota, minimum notice, carry-forward limit, encashment limit and whether the leave is earned monthly.</p>
+<h3 id="holidays">Holidays<a class="anchor" href="#holidays" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/holidays" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/holidays</a> (everyone; HR edits)</p>
+<p>Shows this year's and next year's company holidays. Active holidays are left out of leave and payroll working-day counts.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="payroll">Payroll<a class="anchor" href="#payroll" aria-label="Link to this section">#</a></h2>
+<h3 id="my-payslips">My payslips<a class="anchor" href="#my-payslips" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/payroll/payslips" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/payroll/payslips</a></p>
+<p>Find the month and choose <strong>Print</strong> or <strong>Download PDF</strong>. On any payslip, expand <strong>How deductions were calculated</strong> to see the PF, ESI, professional tax and TDS figures. You only ever see your own payslips.</p>
+<h3 id="salary-structures">Salary structures<a class="anchor" href="#salary-structures" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/payroll/salary" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/payroll/salary</a> (Super Admin, Finance, HR Admin read-only)</p>
+<ul><li>Gross = basic + HRA + transport + medical + other allowance.</li><li>Net = gross − PF − ESI − professional tax − TDS − other deductions.</li><li>Deductions are <strong>calculated by rule</strong> by default, and the form previews them as you type. Switch to <strong>Enter manually</strong> only for special cases.</li><li>Adding a new revision closes the previous one automatically.</li></ul>
+<h3 id="payroll-runs">Payroll runs<a class="anchor" href="#payroll-runs" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/payroll" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/payroll</a> (Super Admin, Finance)</p>
+<ol><li>Check that every employee has an active salary structure.</li><li>Check that attendance for the month is complete.</li><li><strong>Process</strong> the month. Only a month that has ended can be processed.</li><li>Review the payslips. You can process a <strong>Draft</strong> run again to regenerate them.</li><li><strong>Lock</strong> the run. Locking freezes the run and its payslips, and <strong>cannot be undone</strong>.</li></ol>
+<h3 id="payroll-exports">Payroll exports<a class="anchor" href="#payroll-exports" aria-label="Link to this section">#</a></h3>
+<p>On <a href="http://72.61.236.52:2100/payroll" class="ext" target="_blank" rel="noopener">Payroll runs</a>, choose <strong>Exports</strong> on a processed month. The available files are:</p>
+<ul><li>Bank transfer file (CSV for NEFT bulk upload)</li><li>Payroll register (Excel)</li><li>PF ECR (EPFO ECR 2.0 text file)</li><li>ESI contribution file</li></ul>
+<p>For each file, the dialog lists anyone left out and the reason. <strong>Annual TDS statement</strong> gives the working for Form 16 Part B and the 24Q return.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="employees">Employees<a class="anchor" href="#employees" aria-label="Link to this section">#</a></h2>
+<h3 id="employee-directory">Employee directory<a class="anchor" href="#employee-directory" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/employees" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/employees</a> (Managers, HR)</p>
+<p>Search and filter employees. Click an employee to open their record at <code>/employees/&lt;id&gt;</code>. To offboard someone, change their status to <strong>Resigned</strong> or <strong>Terminated</strong>. This also turns off their sign-in.</p>
+<h3 id="add-an-employee">Add an employee<a class="anchor" href="#add-an-employee" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/employees/new" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/employees/new</a> (Super Admin, HR Admin, Recruiter)</p>
+<ol><li>Make sure the department and designation already exist.</li><li>Fill in personal, employment and statutory details. If you leave the employee code blank, one is generated.</li><li>Create the person's sign-in from <a href="#users-and-roles">Users and roles</a>, or send an <a href="#invitations">invitation</a>.</li></ol>
+<p>Adding an employee starts their <a href="#onboarding-and-exit-checklists">onboarding checklist</a> automatically.</p>
+<h3 id="org-chart">Org chart<a class="anchor" href="#org-chart" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/org-chart" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/org-chart</a> (Managers, HR)</p>
+<p>Shows reporting lines across the company.</p>
+<h3 id="departments-and-designations">Departments and designations<a class="anchor" href="#departments-and-designations" aria-label="Link to this section">#</a></h3>
+<ul><li><strong>Departments:</strong> <a href="http://72.61.236.52:2100/departments" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/departments</a> (HR)</li><li><strong>Designations:</strong> <a href="http://72.61.236.52:2100/designations" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/designations</a> (HR)</li></ul>
+<h3 id="projects">Projects<a class="anchor" href="#projects" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/projects" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/projects</a> (Managers, HR, Finance)</p>
+<p>Each project has a unique code, a department, a project manager (who approves time logged to it) and a default billing type. Use the <strong>members</strong> button to add the people who log time. A project with logged time cannot be deleted; put it on hold or archive it instead.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="recruitment">Recruitment<a class="anchor" href="#recruitment" aria-label="Link to this section">#</a></h2>
+<p>Recruitment is open to Super Admin, HR Admin, HR Manager and Recruiter. Offers are not available to HR Manager.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>Page</th><th>What you do</th></tr></thead><tbody><tr><td>1</td><td><a href="http://72.61.236.52:2100/recruitment/jobs" class="ext" target="_blank" rel="noopener">Jobs</a></td><td>Create the opening as <strong>Draft</strong>, then <strong>Open</strong> it. Later, put it <strong>On hold</strong> or <strong>Close</strong> it.</td></tr><tr><td>2</td><td><a href="http://72.61.236.52:2100/recruitment/candidates" class="ext" target="_blank" rel="noopener">Candidates</a></td><td>Add applicants with their resume. Move them through Applied → Screening → Interview → Selected → Offered → Hired (or Rejected / Withdrawn).</td></tr><tr><td>3</td><td><a href="http://72.61.236.52:2100/recruitment/interviews" class="ext" target="_blank" rel="noopener">Interviews</a></td><td>Schedule an interview (future dates only). Record feedback: Strong hire, Hire, No hire or Strong no hire.</td></tr><tr><td>4</td><td><a href="http://72.61.236.52:2100/recruitment/offers" class="ext" target="_blank" rel="noopener">Offers</a></td><td>Draft the offer, extend it, and record the candidate's response.</td></tr><tr><td>5</td><td><a href="http://72.61.236.52:2100/employees/new" class="ext" target="_blank" rel="noopener">Add employee</a></td><td>Create the employee record and link it to the candidate.</td></tr></tbody></table></div>
+<p>Each item can only move to the next valid status, and a rejection needs a reason.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="performance">Performance<a class="anchor" href="#performance" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>Goals</strong> (everyone): <a href="http://72.61.236.52:2100/performance/goals" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/performance/goals</a>. Add a goal (KPI, Development or Project) and split it into weighted KPIs. The weights for one goal can total at most 100. Update progress as you go.</li><li><strong>Reviews</strong>: <a href="http://72.61.236.52:2100/performance/reviews" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/performance/reviews</a>. A manager or HR creates a quarterly, half-yearly or annual review, adds a rating and submits it. The employee then <strong>acknowledges</strong> it, and the review is locked.</li></ul>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="onboarding-and-exit-checklists">Onboarding and exit checklists<a class="anchor" href="#onboarding-and-exit-checklists" aria-label="Link to this section">#</a></h2>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/checklists" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/checklists</a> (Managers, HR, Finance)</p>
+<ul><li><strong>Onboarding</strong> starts automatically when a new employee is added.</li><li><strong>Exit:</strong> choose <strong>Start exit</strong> and enter the last working day. The checklist includes a <strong>Return …</strong> step for every asset the person holds.</li><li>Each step belongs to HR, IT / Admin, the manager, Finance or the employee. <strong>My tasks</strong> lists the steps waiting for you.</li><li>Exit checklists show a settlement estimate. HR edits the standard steps under <strong>Templates</strong>.</li><li>Open a single checklist to see all its steps (<code>/checklists/&lt;id&gt;</code>).</li></ul>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="documents">Documents<a class="anchor" href="#documents" aria-label="Link to this section">#</a></h2>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/documents" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/documents</a></p>
+<ol><li>Choose <strong>Upload document</strong>.</li><li>Pick the type, add a title and attach the file. Accepted formats are PDF, JPG and PNG, up to 10 MB by default.</li><li>Add an expiry date for documents such as passports.</li></ol>
+<p>HR uses the <strong>Verification</strong> and <strong>Expiring</strong> filters to find documents to verify. You are notified when your document is verified.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="assets">Assets<a class="anchor" href="#assets" aria-label="Link to this section">#</a></h2>
+<ul><li><strong>My assets</strong> (everyone): <a href="http://72.61.236.52:2100/inventory/my" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/inventory/my</a>. Shows the equipment issued to you and its hand-over history.</li><li><strong>Inventory</strong> (Super Admin, HR Admin, HR Manager, Finance): <a href="http://72.61.236.52:2100/inventory" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/inventory</a>. Add items, <strong>Assign</strong> them to employees and record their <strong>Return</strong>. Statuses are Available, Assigned, In repair, Retired and Lost.</li></ul>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="announcements">Announcements<a class="anchor" href="#announcements" aria-label="Link to this section">#</a></h2>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/announcements" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/announcements</a></p>
+<p>An announcement can target everyone, a role, a department, a designation or one employee. You only see the ones meant for you. Unread announcements show a badge in the menu. HR roles create and pin announcements.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="administration">Administration<a class="anchor" href="#administration" aria-label="Link to this section">#</a></h2>
+<h3 id="reports">Reports<a class="anchor" href="#reports" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/reports" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/reports</a> (Super Admin, HR Admin, HR Manager, Finance)</p>
+<div class="table-wrap"><table><thead><tr><th>Report</th><th>Who</th></tr></thead><tbody><tr><td>Overview by department</td><td>HR</td></tr><tr><td>Headcount by status</td><td>HR</td></tr><tr><td>Attendance by day</td><td>HR</td></tr><tr><td>Leave by type</td><td>HR</td></tr><tr><td>Payroll by payslip</td><td>Finance</td></tr><tr><td>Project hours (billable / non-billable)</td><td>HR or Finance</td></tr></tbody></table></div>
+<p>Each report covers the last 30 days by default; change <strong>From</strong> and <strong>To</strong> to adjust. Every report can be exported to CSV.</p>
+<h3 id="import-data">Import data<a class="anchor" href="#import-data" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/imports" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/imports</a> (Super Admin, HR Admin, Finance, Recruiter)</p>
+<ol><li>Choose what to import: employees, leave balances, attendance or salary structures. Salary structures are for Finance only.</li><li>Download the Excel template, or use your own sheet. Column headings are matched by name.</li><li>Upload the <code>.xlsx</code> or <code>.csv</code> file. Every row is checked and marked <strong>Add</strong>, <strong>Update</strong>, <strong>Skip</strong> or <strong>Error</strong>. Nothing is saved yet.</li><li>Fix the errors and upload again, or import the ready rows now.</li></ol>
+<h3 id="users-and-roles">Users and roles<a class="anchor" href="#users-and-roles" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/users" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/users</a> (HR)</p>
+<p>Change a user's role, suspend or reactivate them, or issue a one-time password. You cannot change your own role, and the last active Super Admin cannot be demoted.</p>
+<h3 id="invitations">Invitations<a class="anchor" href="#invitations" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/invitations" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/invitations</a></p>
+<p>Invite someone by email, or copy the invitation link to share it yourself. Filter by <strong>Pending</strong>, <strong>Accepted</strong> or <strong>Revoked</strong>, and revoke an invitation that should no longer be used. Admins can invite people to any role; other roles can invite employees only.</p>
+<h3 id="audit-logs">Audit logs<a class="anchor" href="#audit-logs" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/audit-logs" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/audit-logs</a> (Super Admin)</p>
+<p>Records sign-ins, password changes, user and employee changes, leave decisions, payroll runs, downloads, settings changes, report exports and recruitment changes. Each entry shows the user, IP address and time. Filter by action, entity, user or date range.</p>
+<h3 id="company-profile">Company profile<a class="anchor" href="#company-profile" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/company" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/company</a> (company admins)</p>
+<p>Set the company name and contact details, and upload the logo shown in the header and on payslips.</p>
+<h3 id="settings-and-email-delivery">Settings and email delivery<a class="anchor" href="#settings-and-email-delivery" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/settings" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/settings</a> (Super Admin, HR Admin)</p>
+<ul><li><strong>Organisation:</strong> company-wide defaults such as currency, working days and weekend days.</li><li><strong>Email delivery:</strong> choose <strong>SMTP server</strong> or <strong>Brevo</strong> and enter the details. Save, then use <strong>Send test</strong> to check delivery. <strong>Recent emails</strong> shows what was sent; failed emails are retried up to 3 times.</li></ul>
+<h3 id="help-center">Help center<a class="anchor" href="#help-center" aria-label="Link to this section">#</a></h3>
+<p><strong>Open:</strong> <a href="http://72.61.236.52:2100/help" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/help</a></p>
+<p>Questions, answers and step-by-step workflows, filtered to your role.</p>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="platform-console">Platform console<a class="anchor" href="#platform-console" aria-label="Link to this section">#</a></h2>
+<p>For <strong>platform administrators</strong> only, not company users. The first platform admin account comes from <code>BOOTSTRAP_PLATFORM_ADMIN_EMAIL</code> and <code>BOOTSTRAP_PLATFORM_ADMIN_PASSWORD</code> in the server environment.</p>
+<ul><li><strong>Overview:</strong> <a href="http://72.61.236.52:2100/platform" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/platform</a>. Lists the companies on the platform and the ones waiting for approval.</li><li><strong>Companies:</strong> <a href="http://72.61.236.52:2100/platform/companies" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/platform/companies</a>. <strong>Approve</strong>, <strong>Reject</strong>, <strong>Suspend</strong> or <strong>Reactivate</strong> a company. Rejecting or suspending needs a reason. Filter by Awaiting approval, Awaiting email, Active, Suspended or Rejected.</li><li><strong>Email sender:</strong> <a href="http://72.61.236.52:2100/platform/email" class="ext" target="_blank" rel="noopener">http://72.61.236.52:2100/platform/email</a>. Sets up the email account used for platform emails, such as registration confirmations.</li></ul>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="common-workflows">Common workflows<a class="anchor" href="#common-workflows" aria-label="Link to this section">#</a></h2>
+<h3 id="leave-request-to-approval">Leave request to approval<a class="anchor" href="#leave-request-to-approval" aria-label="Link to this section">#</a></h3>
+<ol><li><strong>Employee</strong> applies on <a href="http://72.61.236.52:2100/leaves/my" class="ext" target="_blank" rel="noopener">My leave</a>. The days are reserved as pending.</li><li><strong>Manager</strong> approves or rejects on <a href="http://72.61.236.52:2100/leaves/requests" class="ext" target="_blank" rel="noopener">Leave requests</a>.</li><li><strong>HR</strong> gives final approval on <a href="http://72.61.236.52:2100/leaves/requests" class="ext" target="_blank" rel="noopener">Leave requests</a>.</li><li><strong>System</strong> moves the days to used, marks attendance On leave and notifies the employee.</li></ol>
+<p>To try it, sign in as an employee and apply for leave. Then sign in as that employee's manager in a private window to approve it.</p>
+<h3 id="month-end-payroll">Month-end payroll<a class="anchor" href="#month-end-payroll" aria-label="Link to this section">#</a></h3>
+<ol><li><strong>HR</strong> corrects any missing or wrong attendance on <a href="http://72.61.236.52:2100/attendance" class="ext" target="_blank" rel="noopener">All attendance</a>.</li><li><strong>Finance</strong> checks <a href="http://72.61.236.52:2100/payroll/salary" class="ext" target="_blank" rel="noopener">Salary structures</a>.</li><li><strong>Finance</strong> processes and reviews the month on <a href="http://72.61.236.52:2100/payroll" class="ext" target="_blank" rel="noopener">Payroll runs</a>.</li><li><strong>Finance</strong> locks the run.</li><li><strong>Employees</strong> are notified and download their payslips from <a href="http://72.61.236.52:2100/payroll/payslips" class="ext" target="_blank" rel="noopener">My payslips</a>.</li></ol>
+<h3 id="hiring-a-new-team-member">Hiring a new team member<a class="anchor" href="#hiring-a-new-team-member" aria-label="Link to this section">#</a></h3>
+<p><a href="http://72.61.236.52:2100/recruitment/jobs" class="ext" target="_blank" rel="noopener">Jobs</a> → <a href="http://72.61.236.52:2100/recruitment/candidates" class="ext" target="_blank" rel="noopener">Candidates</a> → <a href="http://72.61.236.52:2100/recruitment/interviews" class="ext" target="_blank" rel="noopener">Interviews</a> → <a href="http://72.61.236.52:2100/recruitment/offers" class="ext" target="_blank" rel="noopener">Offers</a> → <a href="http://72.61.236.52:2100/employees/new" class="ext" target="_blank" rel="noopener">Add employee</a></p>
+<h3 id="onboarding-an-employee">Onboarding an employee<a class="anchor" href="#onboarding-an-employee" aria-label="Link to this section">#</a></h3>
+<ol><li><strong>HR</strong> adds the employee on <a href="http://72.61.236.52:2100/employees/new" class="ext" target="_blank" rel="noopener">Add employee</a>.</li><li><strong>HR</strong> creates their account on <a href="http://72.61.236.52:2100/users" class="ext" target="_blank" rel="noopener">Users and roles</a>, or invites them from <a href="http://72.61.236.52:2100/invitations" class="ext" target="_blank" rel="noopener">Invitations</a>.</li><li><strong>Finance</strong> adds a <a href="http://72.61.236.52:2100/payroll/salary" class="ext" target="_blank" rel="noopener">salary structure</a>.</li><li><strong>HR</strong> assigns equipment from <a href="http://72.61.236.52:2100/inventory" class="ext" target="_blank" rel="noopener">Inventory</a>.</li><li><strong>The new employee</strong> signs in, sets a password and uploads <a href="http://72.61.236.52:2100/documents" class="ext" target="_blank" rel="noopener">documents</a>.</li></ol>
+<p>Everyone involved can track their steps on <a href="http://72.61.236.52:2100/checklists" class="ext" target="_blank" rel="noopener">Onboarding and exit</a>.</p>
+<h3 id="performance-review-cycle">Performance review cycle<a class="anchor" href="#performance-review-cycle" aria-label="Link to this section">#</a></h3>
+<ol><li><strong>Employee</strong> sets <a href="http://72.61.236.52:2100/performance/goals" class="ext" target="_blank" rel="noopener">goals</a>.</li><li><strong>Manager</strong> drafts, rates and submits the <a href="http://72.61.236.52:2100/performance/reviews" class="ext" target="_blank" rel="noopener">review</a>.</li><li><strong>Employee</strong> acknowledges the review, and it is locked.</li></ol>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+<hr>
+<h2 id="page-index">Page index<a class="anchor" href="#page-index" aria-label="Link to this section">#</a></h2>
+<p>Key: <strong>All</strong> = every role · <strong>SA</strong> Super Admin · <strong>HRA</strong> HR Admin · <strong>HRM</strong> HR Manager · <strong>MGR</strong> Manager · <strong>FIN</strong> Finance · <strong>REC</strong> Recruiter</p>
+<div class="table-wrap"><table><thead><tr><th>Page</th><th>Link</th><th>Who can open it</th></tr></thead><tbody><tr><td>Sign in</td><td><a href="http://72.61.236.52:2100/login" class="ext" target="_blank" rel="noopener">/login</a></td><td>Anyone</td></tr><tr><td>Forgot password</td><td><a href="http://72.61.236.52:2100/forgot-password" class="ext" target="_blank" rel="noopener">/forgot-password</a></td><td>Anyone</td></tr><tr><td>Register company</td><td><a href="http://72.61.236.52:2100/register" class="ext" target="_blank" rel="noopener">/register</a></td><td>Anyone</td></tr><tr><td>Change password</td><td><a href="http://72.61.236.52:2100/change-password" class="ext" target="_blank" rel="noopener">/change-password</a></td><td>All</td></tr><tr><td>Overview (dashboard)</td><td><a href="http://72.61.236.52:2100/dashboard" class="ext" target="_blank" rel="noopener">/dashboard</a></td><td>All</td></tr><tr><td>My profile</td><td><a href="http://72.61.236.52:2100/profile" class="ext" target="_blank" rel="noopener">/profile</a></td><td>All</td></tr><tr><td>My attendance</td><td><a href="http://72.61.236.52:2100/attendance/my" class="ext" target="_blank" rel="noopener">/attendance/my</a></td><td>All</td></tr><tr><td>My timesheet</td><td><a href="http://72.61.236.52:2100/timesheets/my" class="ext" target="_blank" rel="noopener">/timesheets/my</a></td><td>All</td></tr><tr><td>Project timesheet</td><td><a href="http://72.61.236.52:2100/timesheets/projects" class="ext" target="_blank" rel="noopener">/timesheets/projects</a></td><td>All</td></tr><tr><td>Team attendance</td><td><a href="http://72.61.236.52:2100/attendance/team" class="ext" target="_blank" rel="noopener">/attendance/team</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>All attendance</td><td><a href="http://72.61.236.52:2100/attendance" class="ext" target="_blank" rel="noopener">/attendance</a></td><td>SA, HRA, HRM</td></tr><tr><td>Timesheets</td><td><a href="http://72.61.236.52:2100/timesheets" class="ext" target="_blank" rel="noopener">/timesheets</a></td><td>SA, HRA, HRM, MGR, FIN</td></tr><tr><td>Corrections</td><td><a href="http://72.61.236.52:2100/attendance/requests" class="ext" target="_blank" rel="noopener">/attendance/requests</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>Shifts</td><td><a href="http://72.61.236.52:2100/shifts" class="ext" target="_blank" rel="noopener">/shifts</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>My leave</td><td><a href="http://72.61.236.52:2100/leaves/my" class="ext" target="_blank" rel="noopener">/leaves/my</a></td><td>All</td></tr><tr><td>Leave requests</td><td><a href="http://72.61.236.52:2100/leaves/requests" class="ext" target="_blank" rel="noopener">/leaves/requests</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>Leave balances</td><td><a href="http://72.61.236.52:2100/leaves/balances" class="ext" target="_blank" rel="noopener">/leaves/balances</a></td><td>SA, HRA, HRM</td></tr><tr><td>Leave types</td><td><a href="http://72.61.236.52:2100/leaves/types" class="ext" target="_blank" rel="noopener">/leaves/types</a></td><td>SA, HRA, HRM</td></tr><tr><td>Holidays</td><td><a href="http://72.61.236.52:2100/holidays" class="ext" target="_blank" rel="noopener">/holidays</a></td><td>All</td></tr><tr><td>My payslips</td><td><a href="http://72.61.236.52:2100/payroll/payslips" class="ext" target="_blank" rel="noopener">/payroll/payslips</a></td><td>All</td></tr><tr><td>Payroll runs</td><td><a href="http://72.61.236.52:2100/payroll" class="ext" target="_blank" rel="noopener">/payroll</a></td><td>SA, FIN</td></tr><tr><td>Salary structures</td><td><a href="http://72.61.236.52:2100/payroll/salary" class="ext" target="_blank" rel="noopener">/payroll/salary</a></td><td>SA, FIN, HRA</td></tr><tr><td>Employee directory</td><td><a href="http://72.61.236.52:2100/employees" class="ext" target="_blank" rel="noopener">/employees</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>Add employee</td><td><a href="http://72.61.236.52:2100/employees/new" class="ext" target="_blank" rel="noopener">/employees/new</a></td><td>SA, HRA, REC</td></tr><tr><td>Org chart</td><td><a href="http://72.61.236.52:2100/org-chart" class="ext" target="_blank" rel="noopener">/org-chart</a></td><td>SA, HRA, HRM, MGR</td></tr><tr><td>Departments</td><td><a href="http://72.61.236.52:2100/departments" class="ext" target="_blank" rel="noopener">/departments</a></td><td>SA, HRA, HRM</td></tr><tr><td>Designations</td><td><a href="http://72.61.236.52:2100/designations" class="ext" target="_blank" rel="noopener">/designations</a></td><td>SA, HRA, HRM</td></tr><tr><td>Projects</td><td><a href="http://72.61.236.52:2100/projects" class="ext" target="_blank" rel="noopener">/projects</a></td><td>SA, HRA, HRM, MGR, FIN</td></tr><tr><td>Jobs</td><td><a href="http://72.61.236.52:2100/recruitment/jobs" class="ext" target="_blank" rel="noopener">/recruitment/jobs</a></td><td>SA, HRA, HRM, REC</td></tr><tr><td>Candidates</td><td><a href="http://72.61.236.52:2100/recruitment/candidates" class="ext" target="_blank" rel="noopener">/recruitment/candidates</a></td><td>SA, HRA, HRM, REC</td></tr><tr><td>Interviews</td><td><a href="http://72.61.236.52:2100/recruitment/interviews" class="ext" target="_blank" rel="noopener">/recruitment/interviews</a></td><td>SA, HRA, HRM, REC</td></tr><tr><td>Offers</td><td><a href="http://72.61.236.52:2100/recruitment/offers" class="ext" target="_blank" rel="noopener">/recruitment/offers</a></td><td>SA, HRA, REC</td></tr><tr><td>Goals</td><td><a href="http://72.61.236.52:2100/performance/goals" class="ext" target="_blank" rel="noopener">/performance/goals</a></td><td>All</td></tr><tr><td>Reviews</td><td><a href="http://72.61.236.52:2100/performance/reviews" class="ext" target="_blank" rel="noopener">/performance/reviews</a></td><td>All (managers and HR create reviews)</td></tr><tr><td>Onboarding and exit</td><td><a href="http://72.61.236.52:2100/checklists" class="ext" target="_blank" rel="noopener">/checklists</a></td><td>SA, HRA, HRM, MGR, FIN</td></tr><tr><td>Documents</td><td><a href="http://72.61.236.52:2100/documents" class="ext" target="_blank" rel="noopener">/documents</a></td><td>All</td></tr><tr><td>My assets</td><td><a href="http://72.61.236.52:2100/inventory/my" class="ext" target="_blank" rel="noopener">/inventory/my</a></td><td>All</td></tr><tr><td>Inventory</td><td><a href="http://72.61.236.52:2100/inventory" class="ext" target="_blank" rel="noopener">/inventory</a></td><td>SA, HRA, HRM, FIN</td></tr><tr><td>Announcements</td><td><a href="http://72.61.236.52:2100/announcements" class="ext" target="_blank" rel="noopener">/announcements</a></td><td>All</td></tr><tr><td>Reports</td><td><a href="http://72.61.236.52:2100/reports" class="ext" target="_blank" rel="noopener">/reports</a></td><td>SA, HRA, HRM, FIN</td></tr><tr><td>Import data</td><td><a href="http://72.61.236.52:2100/imports" class="ext" target="_blank" rel="noopener">/imports</a></td><td>SA, HRA, FIN, REC</td></tr><tr><td>Users and roles</td><td><a href="http://72.61.236.52:2100/users" class="ext" target="_blank" rel="noopener">/users</a></td><td>SA, HRA, HRM</td></tr><tr><td>Invitations</td><td><a href="http://72.61.236.52:2100/invitations" class="ext" target="_blank" rel="noopener">/invitations</a></td><td>Roles that can add employees</td></tr><tr><td>Audit logs</td><td><a href="http://72.61.236.52:2100/audit-logs" class="ext" target="_blank" rel="noopener">/audit-logs</a></td><td>SA</td></tr><tr><td>Company profile</td><td><a href="http://72.61.236.52:2100/company" class="ext" target="_blank" rel="noopener">/company</a></td><td>Company admins</td></tr><tr><td>Settings</td><td><a href="http://72.61.236.52:2100/settings" class="ext" target="_blank" rel="noopener">/settings</a></td><td>SA, HRA</td></tr><tr><td>Help center</td><td><a href="http://72.61.236.52:2100/help" class="ext" target="_blank" rel="noopener">/help</a></td><td>All</td></tr><tr><td>Platform overview</td><td><a href="http://72.61.236.52:2100/platform" class="ext" target="_blank" rel="noopener">/platform</a></td><td>Platform admins</td></tr><tr><td>Platform companies</td><td><a href="http://72.61.236.52:2100/platform/companies" class="ext" target="_blank" rel="noopener">/platform/companies</a></td><td>Platform admins</td></tr><tr><td>Platform email sender</td><td><a href="http://72.61.236.52:2100/platform/email" class="ext" target="_blank" rel="noopener">/platform/email</a></td><td>Platform admins</td></tr></tbody></table></div>
+<p class="back-wrap"><a href="#top" class="back">↑ Back to top</a></p>
+  </main>
+</div>
+<button id="to-top" aria-label="Back to top">↑</button>
+<script>
+  const links = [...document.querySelectorAll('#nav a')];
+  const byId = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+  const headings = [...document.querySelectorAll('main h2[id], main h3[id]')].filter((h) => byId.has(h.id));
+
+  const aside = document.querySelector('aside');
+  const HEADER = 72;
+  let navigating = false;
+  let releaseTimer;
+
+  // Mark one sidebar link active and keep it visible by scrolling the sidebar only
+  // (scrollIntoView would also scroll the page and fight the click navigation).
+  function setActive(a) {
+    links.forEach((l) => l.classList.toggle('active', l === a));
+    if (!a || a.offsetParent === null) return;
+    const r = a.getBoundingClientRect(), b = aside.getBoundingClientRect();
+    if (r.top < b.top + 60 || r.bottom > b.bottom - 20) {
+      aside.scrollTop += r.top - b.top - aside.clientHeight / 2;
+    }
+  }
+
+  // Highlight the section in view while scrolling.
+  function spy() {
+    document.getElementById('to-top').style.display = scrollY > 600 ? 'block' : 'none';
+    if (navigating) return;
+    let current = headings[0];
+    const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    if (atBottom) current = headings[headings.length - 1];
+    else for (const h of headings) if (h.getBoundingClientRect().top < HEADER + 40) current = h;
+    setActive(current && byId.get(current.id));
+  }
+  addEventListener('scroll', spy, { passive: true });
+
+  function release() {
+    navigating = false;
+    clearTimeout(releaseTimer);
+  }
+  addEventListener('scrollend', release);
+
+  // Go to a section: highlight it at once, scroll the page to it, update the URL.
+  function goTo(id, smooth) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    navigating = true;
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(release, 1200);
+    setActive(byId.get(id));
+    const top = target.getBoundingClientRect().top + scrollY - HEADER;
+    scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+    history.replaceState(null, '', '#' + id);
+  }
+  links.forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.body.classList.remove('nav-open');
+      goTo(a.getAttribute('href').slice(1), true);
+    }),
+  );
+
+  // Opening the file with #section in the URL.
+  if (location.hash.length > 1) goTo(decodeURIComponent(location.hash.slice(1)), false);
+  else spy();
+
+  // Filter the sidebar.
+  document.getElementById('filter').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll('#nav > li').forEach((group) => {
+      const own = group.querySelector(':scope > a').textContent.toLowerCase().includes(q);
+      let any = false;
+      group.querySelectorAll('li').forEach((li) => {
+        const hit = !q || own || li.textContent.toLowerCase().includes(q);
+        li.style.display = hit ? '' : 'none';
+        any ||= hit;
+      });
+      const vis = !q || own || any;
+      group.style.display = vis ? '' : 'none';
+      if (vis) shown++;
+    });
+    document.getElementById('empty').style.display = shown ? 'none' : 'block';
+  });
+
+  // Mobile menu.
+  document.getElementById('menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+  document.getElementById('to-top').addEventListener('click', () => scrollTo({ top: 0 }));
+</script>
+</body>
+</html>
