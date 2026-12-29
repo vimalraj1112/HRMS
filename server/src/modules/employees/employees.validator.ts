@@ -58,6 +58,7 @@ export const createEmployeeSchema = z.object({
 
 export const updateEmployeeSchema = z
   .object({
+    employeeCode: z.string().trim().min(1, 'Employee code is required').max(20).toUpperCase().optional(),
     firstName: z.string().trim().min(1, 'First name is required').max(80).optional(),
     middleName: z.string().trim().max(80).optional(),
     lastName: z.string().trim().min(1, 'Last name is required').max(80).optional(),
@@ -72,6 +73,8 @@ export const updateEmployeeSchema = z
     country: z.string().trim().max(80).optional(),
     emergencyContactName: z.string().trim().max(120).optional(),
     emergencyContactPhone: phoneSchema.optional(),
+    joiningDate: dateOnlySchema.optional(),
+    exitDate: dateOnlySchema.optional(),
     employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT']).optional(),
     departmentId: z.string().uuid().optional(),
     designationId: z.string().uuid().optional(),

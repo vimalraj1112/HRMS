@@ -368,6 +368,114 @@ describe('PATCH /api/v1/employees/:id', () => {
     expect(response.body.data.departmentId).toBe(departmentId);
   });
 
+  describe('employee code', () => {
+    let targetId: string;
+
+    const patchAs = (session: LoginResult, id: string, body: Record<string, unknown>) =>
+      request(app).patch(`/api/v1/employees/${id}`).set(bearer(session)).send(body);
+
+    const codeOf = async (id: string): Promise<string> => {
+      const response = await request(app).get(`/api/v1/employees/${id}`).set(bearer(hrAdmin)).expect(200);
+      return response.body.data.employeeCode as string;
+    };
+
+    beforeAll(async () => {
+      const response = await request(app)
+        .post('/api/v1/employees')
+        .set(bearer(superAdmin))
+        .send({
+          firstName: 'Code',
+          lastName: 'Change',
+          email: `code.change.${Date.now()}@superlink.local`,
+          joiningDate: '2024-01-15',
+          employeeCode: 'CODE-001',
+        })
+        .expect(201);
+      targetId = response.body.data.id as string;
+    });
+
+    it('lets HR change it, and saves the change', async () => {
+      const response = await patchAs(hrAdmin, targetId, { employeeCode: 'it-914' }).expect(200);
+
+      expect(response.body.data.employeeCode).toBe('IT-914');
+      expect(await codeOf(targetId)).toBe('IT-914');
+    });
+
+    it('accepts the unchanged code the edit form always submits', async () => {
+      const code = await codeOf(targetId);
+      await patchAs(hrAdmin, targetId, { employeeCode: code, city: 'Bengaluru' }).expect(200);
+      expect(await codeOf(targetId)).toBe(code);
+    });
+
+    it('rejects a code another employee already uses', async () => {
+      const before = await codeOf(targetId);
+      const taken = await codeOf(employee.employeeId as string);
+
+      await patchAs(hrAdmin, targetId, { employeeCode: taken }).expect(409);
+      expect(await codeOf(targetId)).toBe(before);
+    });
+
+    it('blocks an employee from changing their own code', async () => {
+      const id = employee.employeeId as string;
+      const before = await codeOf(id);
+
+      await patchAs(employee, id, { employeeCode: 'IT-999' }).expect(403);
+      expect(await codeOf(id)).toBe(before);
+    });
+  });
+
+  describe('joining and exit dates', () => {
+    let targetId: string;
+
+    const patchAs = (session: LoginResult, body: Record<string, unknown>) =>
+      request(app).patch(`/api/v1/employees/${targetId}`).set(bearer(session)).send(body);
+
+    const datesOf = async (): Promise<{ joining: string; exit: string | null }> => {
+      const response = await request(app).get(`/api/v1/employees/${targetId}`).set(bearer(hrAdmin)).expect(200);
+      const data = response.body.data as { joiningDate: string; exitDate: string | null };
+      return { joining: data.joiningDate.slice(0, 10), exit: data.exitDate?.slice(0, 10) ?? null };
+    };
+
+    beforeAll(async () => {
+      const response = await request(app)
+        .post('/api/v1/employees')
+        .set(bearer(superAdmin))
+        .send({
+          firstName: 'Date',
+          lastName: 'Change',
+          email: `date.change.${Date.now()}@superlink.local`,
+          joiningDate: '2024-01-15',
+        })
+        .expect(201);
+      targetId = response.body.data.id as string;
+    });
+
+    it('lets HR correct them, and saves the change', async () => {
+      await patchAs(hrAdmin, { joiningDate: '2023-06-01' }).expect(200);
+      expect(await datesOf()).toEqual({ joining: '2023-06-01', exit: null });
+
+      await patchAs(hrAdmin, { exitDate: '2025-03-31' }).expect(200);
+      expect(await datesOf()).toEqual({ joining: '2023-06-01', exit: '2025-03-31' });
+    });
+
+    it('rejects an exit date before the joining date, whichever one is sent', async () => {
+      const before = await datesOf();
+
+      await patchAs(hrAdmin, { exitDate: '2023-05-31' }).expect(422);
+      await patchAs(hrAdmin, { joiningDate: '2025-04-01' }).expect(422);
+      await patchAs(hrAdmin, { joiningDate: '2025-02-30' }).expect(400);
+      expect(await datesOf()).toEqual(before);
+    });
+
+    it('blocks an employee from changing their own dates', async () => {
+      await request(app)
+        .patch(`/api/v1/employees/${employee.employeeId as string}`)
+        .set(bearer(employee))
+        .send({ joiningDate: '2020-01-01' })
+        .expect(403);
+    });
+  });
+
   it('rejects an empty update', async () => {
     await request(app)
       .patch(`/api/v1/employees/${employee.employeeId as string}`)
