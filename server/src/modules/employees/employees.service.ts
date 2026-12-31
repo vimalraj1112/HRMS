@@ -288,7 +288,16 @@ export async function updateEmployee(
 
   const existing = await prisma.employee.findUnique({
     where: { id },
-    select: { id: true, email: true, employeeCode: true, managerId: true, departmentId: true, designationId: true },
+    select: {
+      id: true,
+      email: true,
+      employeeCode: true,
+      managerId: true,
+      departmentId: true,
+      designationId: true,
+      joiningDate: true,
+      exitDate: true,
+    },
   });
   if (!existing) throw ApiError.notFound('Employee not found');
 
@@ -309,11 +318,28 @@ export async function updateEmployee(
     if (emailClash) throw ApiError.conflict('Another employee already uses this email address');
   }
 
+  if (payload.employeeCode && payload.employeeCode !== existing.employeeCode) {
+    const codeClash = await prisma.employee.findFirst({
+      where: { employeeCode: payload.employeeCode, id: { not: id } },
+      select: { id: true },
+    });
+    if (codeClash) throw ApiError.conflict('Another employee already uses this employee code');
+  }
+
+  if (payload.joiningDate !== undefined || payload.exitDate !== undefined) {
+    const joiningDate = payload.joiningDate ? toDate(payload.joiningDate) : existing.joiningDate;
+    const exitDate = payload.exitDate ? toDate(payload.exitDate) : existing.exitDate;
+    if (exitDate && exitDate < joiningDate) {
+      throw ApiError.unprocessable('Exit date cannot be before the joining date');
+    }
+  }
+
   await assertReferences(payload.departmentId, payload.designationId, payload.managerId, id);
 
   const updated = await prisma.employee.update({
     where: { id },
     data: {
+      ...(payload.employeeCode !== undefined ? { employeeCode: payload.employeeCode } : {}),
       ...(payload.firstName !== undefined ? { firstName: payload.firstName } : {}),
       ...(payload.middleName !== undefined ? { middleName: payload.middleName ?? null } : {}),
       ...(payload.lastName !== undefined ? { lastName: payload.lastName } : {}),
@@ -334,6 +360,8 @@ export async function updateEmployee(
       ...(payload.emergencyContactPhone !== undefined
         ? { emergencyContactPhone: payload.emergencyContactPhone ?? null }
         : {}),
+      ...(payload.joiningDate !== undefined ? { joiningDate: toDate(payload.joiningDate) } : {}),
+      ...(payload.exitDate !== undefined ? { exitDate: toDate(payload.exitDate) } : {}),
       ...(payload.employmentType !== undefined ? { employmentType: payload.employmentType } : {}),
       ...(payload.departmentId !== undefined ? { departmentId: payload.departmentId ?? null } : {}),
       ...(payload.designationId !== undefined ? { designationId: payload.designationId ?? null } : {}),
@@ -360,8 +388,22 @@ export async function updateEmployee(
     entity: 'Employee',
     entityId: id,
     meta,
-    oldValue: { email: existing.email, departmentId: existing.departmentId, managerId: existing.managerId },
-    newValue: { email: updated.email, departmentId: updated.departmentId, managerId: updated.managerId },
+    oldValue: {
+      employeeCode: existing.employeeCode,
+      email: existing.email,
+      departmentId: existing.departmentId,
+      managerId: existing.managerId,
+      joiningDate: existing.joiningDate,
+      exitDate: existing.exitDate,
+    },
+    newValue: {
+      employeeCode: updated.employeeCode,
+      email: updated.email,
+      departmentId: updated.departmentId,
+      managerId: updated.managerId,
+      joiningDate: payload.joiningDate ? toDate(payload.joiningDate) : existing.joiningDate,
+      exitDate: payload.exitDate ? toDate(payload.exitDate) : existing.exitDate,
+    },
   });
 
   return updated;
